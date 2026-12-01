@@ -2,13 +2,14 @@
 
 Unofficial offline PokéBonk for **macOS, Windows, Linux, and Android**. Normal progression and local saves—no account required or automatic unlocks.
 
-**App v1.3.1 · Bundled game v0.10.31**
+**App v1.5.0 · Bundled game v0.10.50**
 
 [Download the latest release](https://github.com/Nicartjay/pokebonk-offline-standard/releases/latest) · [Report a bug](https://github.com/Nicartjay/pokebonk-offline-standard/issues)
 
 ## Features
 
 - Classic, Endless, Relay, Practice, and Daily Mutation.
+- Friendly Versus with bans, blind picks, Tactics and native peer rooms—no ranked ladder or prizes.
 - Offline Boss Rush and Lavender Tower, including earned Challenge Pass rewards and missions.
 - Great Expedition with local loot, extraction, inventory, shop, earned pass rewards and 2–4-player teams.
 - Co-op: LAN, STUN-only Internet connections, or direct-first TURN fallback. Choose maps, difficulty and modes; browse rooms or join by code. Temporary connection interruptions have a 90-second recovery window while apps remain open. See the [co-op guide](standard/docs/internet-coop.md).
