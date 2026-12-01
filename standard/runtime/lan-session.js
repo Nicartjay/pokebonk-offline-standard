@@ -5,6 +5,7 @@ import {lanRoomCode} from '../common/coop-mode.mjs';
 import {COOP_RECONNECT_MS,retryDelay} from '../common/coop-recovery.mjs';
 import {coopMaps,coopSettings,coopSeats,coopConfig,coopGameConfig,requireCoopUnlocks,coopLoadout} from '../common/coop-rules.mjs';
 import {voiceSignal} from "../common/voice-signaling.mjs";
+import {coopAppearance,sameCoopAppearance,versusRoster} from "../common/coop-appearance.mjs";
 const copy = value => structuredClone(value);
 const idOK = id => typeof id === 'string' && /^lan-[\w-]{1,80}$/.test(id);
 const clean = text => String(text ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 24);
@@ -12,6 +13,8 @@ const pairKey = (a,b) => [a,b].sort().join('|');
 function player(value) {
   if (!value || !idOK(value.id) || !Number.isInteger(value.species) || value.species < 1 || value.species > 10000) throw Error('Invalid LAN player.');
   return {id:value.id, name:clean(value.name)||'Player', species:value.species, slot:value.slot, ready:value.ready===true,maps:coopMaps(value.maps),
+    ...(value.appearance!==undefined?{appearance:coopAppearance(value.appearance)}:{}),
+    ...(value.roster!==undefined?{roster:versusRoster(value.roster)}:{}),
     ...(value.loadout!==undefined?{loadout:coopLoadout(value.loadout)}:{}),...(value.returned===true?{returned:true}:{})};
 }
 function matchOK(match, members) {
@@ -46,9 +49,9 @@ export class LanSession {
   }
   fail(error) { this.terminate(String(error?.message??error).slice(0,240)); }
   enter(role, mine, invitation, settings) {
-    this.reset(); const me=player(mine);me.slot=0;me.ready=role==='host';
+    this.reset(); const selection=coopSettings(settings),me=player(mine);me.slot=0;me.ready=role==='host'&&selection.tier!==8;
     this.value={phase:role==='host'?'hosting':'connecting',role,me:me.id,members:[me],linked:false,chat:[],disconnected:[],
-      settings:coopSettings(settings),seats:coopSeats(),rulesAt:Date.now(),
+      settings:selection,seats:coopSeats({discoverable:false,capacity:selection.tier===8?2:4}),rulesAt:Date.now(),
       ...(invitation?{invitation,code:lanRoomCode(me.id)}:{})};this.publish();
   }
   returned(member,party){
@@ -61,7 +64,7 @@ export class LanSession {
       this.value.lastParty=party;
       this.value.members=this.value.members.filter(value=>!this.value.departed?.includes(value.id));
       this.value.phase=this.value.members.length===1?"hosting":"lobby";
-      for(const value of this.value.members){delete value.returned;value.ready=value.id===this.value.me;}
+      for(const value of this.value.members){delete value.returned;value.ready=this.value.settings.tier!==8&&value.id===this.value.me;}
       delete this.value.match;this.value.departed=[];this.prepared.clear();
     }
     this.broadcast();
@@ -125,6 +128,9 @@ export class LanSession {
       }
       if(!['hosting','lobby'].includes(this.value.phase)||this.value.members.length>=this.value.seats.capacity) {this.emit({type:'reject',connection,reason:'This room is full or the match has already started.'});return;}
       const peer=player(value.member);
+      if(this.value.settings.tier===8&&!peer.roster?.length){
+        this.emit({type:"reject",connection,reason:"Open Versus from the homepage to join this friendly room."});return;
+      }
       try{requireCoopUnlocks(this.value.settings,[peer]);}catch(error){
         this.emit({type:"reject",connection,reason:error.message});return;
       }
@@ -142,6 +148,11 @@ export class LanSession {
     if(value.op==='linked') {this.report(sender,value.peer,value.open===true,value.token);return;}
     if(value.op==='prepared') {this.markPrepared(sender,value.party);return;}
     if(value.op==='returned'){this.returned(sender,value.party);return;}
+    if(value.op==="appearance"&&["hosting","lobby"].includes(this.value.phase)){
+      const member=this.value.members.find(member=>member.id===sender),next=coopAppearance(value.appearance);
+      if(!sameCoopAppearance(member.appearance,next)){member.appearance=next;this.broadcast();}
+      return;
+    }
     if(value.op==='loadout'&&['hosting','lobby'].includes(this.value.phase)) {
       const member=this.value.members.find(member=>member.id===sender),next=coopLoadout(value.loadout);
       if(JSON.stringify(member.loadout)!==JSON.stringify(next)){member.loadout=next;member.ready=false;this.broadcast();}
@@ -301,8 +312,13 @@ export class LanSession {
       }
       if(!['hosting','lobby'].includes(this.value.phase))throw Error('That action is only available in the local lobby.');
       const mine=this.value.members.find(m=>m.id===this.value.me);
-      if(action==='ready') {
-        if(this.value.role==='host'){mine.ready=true;this.broadcast();}
+      if(action==="appearance"){
+        const next=coopAppearance(data);
+        if(this.value.role==="host"){
+          if(!sameCoopAppearance(mine.appearance,next)){mine.appearance=next;this.broadcast();}
+        }else this.network(this.hostConnection,{op:"appearance",appearance:next});
+      }else if(action==='ready') {
+        if(this.value.role==='host'){mine.ready=this.value.settings.tier===8?!mine.ready:true;this.broadcast();}
         else this.network(this.hostConnection,{op:'ready',ready:!mine.ready});
       }else if(action==='pick') {
         if(!Number.isInteger(data)||data<1||data>10000)throw Error('Choose an owned Pokémon.');
@@ -321,12 +337,17 @@ export class LanSession {
           this.value.settings=requireCoopUnlocks(data,this.value.members);
           this.value.rulesAt=Date.now();
           for(const member of this.value.members)member.ready=member.id===this.value.me;
-        }else this.value.seats=coopSeats(data,this.value.members.length);
+        }else{
+          if(this.value.settings.tier===8&&data?.capacity!==2)throw Error("Versus rooms have exactly two seats.");
+          this.value.seats=coopSeats(data,this.value.members.length);
+        }
         this.broadcast();
       }else if(action==='start') {
         if(this.value.role!=='host'||!this.value.linked||this.value.members.length<2||!this.value.members.every(m=>m.ready))throw Error('Wait for 2–4 directly connected, ready players.');
         if(this.value.settings.tier===4&&this.value.members.some(member=>!member.loadout?.worn.length))
           throw Error("Every Expedition teammate must equip at least one usable piece of gear.");
+        if(this.value.settings.tier===8&&(this.value.members.length!==2||this.value.members.some(member=>!member.roster?.length)))
+          throw Error("Versus needs exactly two trainers with an available Pokémon.");
         this.value.phase='preparing';this.value.chat=[];this.prepared.clear();
         delete this.value.lastParty;this.returnedParty=null;
         this.value.match={party:'lan-'+this.random(),seed:this.seed(),...coopConfig(requireCoopUnlocks(this.value.settings,this.value.members)),

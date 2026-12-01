@@ -5,6 +5,7 @@ import {Readable} from "node:stream";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {StateStore} from "../common/store.mjs";
+import {coopAppearance} from "../common/coop-appearance.mjs";
 import {importEnvelope, MAX_STATE_BYTES} from "../common/state.mjs";
 import {StandardUpdater} from "./updater.mjs";
 import {ORIGIN, CSP, MIME, isGameURL, resolveAsset, byteRange,endsLanSessionForNavigation} from "./protocol.mjs";
@@ -139,8 +140,8 @@ function lanEvent(value){
 async function lanProfile(){
   const saved=(await store.loadState())?.state;
   if(!saved)throw new Error("Choose your starters and create a local save first.");
-  return {name:saved.profile.name,league:saved.profile.league,maps:coopMaps(saved.profile.biomes),
-    completedParties:[...new Set(Object.values(saved.finished??{}).map(result=>result.record?.coop?.party).filter(Boolean))],
+  return {name:saved.profile.name,league:saved.profile.league,maps:coopMaps(saved.profile.biomes),appearance:coopAppearance(saved.profile),
+    completedParties:[...new Set(Object.values(saved.finished??{}).map(result=>result.record?.coop?.party??result.record?.vs?.match).filter(Boolean))],
     unfinished:Boolean(saved.activeRun||saved.suspended),ticket:saved.activeRun?.ticket};
 }
 

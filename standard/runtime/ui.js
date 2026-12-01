@@ -7,6 +7,7 @@ import {updateFeedbackView,updateFeedbackSnapshot} from "../common/update-feedba
 import {createCloudSaveUI} from "./cloud-ui.js";
 import {cloudActionAllowed} from "../common/cloud-feedback.mjs";
 import {installLanUI} from "./lan-ui.js";
+import {installVersusUI} from "./versus-ui.js";
 import {createScopeDropdown} from "./dropdown.js";
 import {syncCoopBossHud} from "./boss-hud.js";
 import {openSeasonalMailbox} from "./seasonal-mail-ui.js";
@@ -1026,6 +1027,7 @@ export function installOfflineUI(config) {
     unavailable(app) { app?.notice?.("This online feature has been removed from the offline edition."); },
   };
   installLanUI(api, config, {el, button, modal});
+  installVersusUI(api,{el,button,icon});
   window.PokeBonkOfflineUI = Object.freeze(api);
   addEventListener("pokebonk:local-save-warning", event => {
     let notice = document.getElementById("offline-save-warning");

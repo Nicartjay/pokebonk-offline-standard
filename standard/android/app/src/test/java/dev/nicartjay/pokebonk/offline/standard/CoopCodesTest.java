@@ -42,4 +42,23 @@ public final class CoopCodesTest {
         assertFalse(clean.has("invitation"));assertFalse(clean.has("sessionToken"));
         assertEquals("BONK23",clean.getJSONObject("roomListing").getJSONArray("rooms").getJSONObject(0).getString("code"));
     }
+    @Test public void internetExpeditionKeepsValidatedGearAndReturnState() throws Exception {
+        JSONObject gear=new JSONObject().put("b","choice-band").put("r",1).put("lv",2).put("token","private");
+        JSONObject loadout=new JSONObject().put("worn",new JSONArray().put(gear))
+            .put("bag",0).put("risk",40).put("ins",0).put("sessionToken","private");
+        JSONObject trainer=new JSONObject().put("id","lan-host").put("name","Host").put("species",4).put("slot",0)
+            .put("ready",true).put("loadout",loadout).put("returned",true).put("sessionToken","private");
+        JSONObject source=new JSONObject().put("phase","lobby").put("members",new JSONArray().put(trainer))
+            .put("settings",new JSONObject().put("biome","safari").put("tier",4)).put("lastParty","lan-completed");
+        for(String mode:new String[]{"stun-only","turn-fallback"}){
+            JSONObject clean=InternetPolicy.state(new JSONObject(source.toString()),mode);
+            assertEquals("lan-completed",clean.getString("lastParty"));
+            JSONObject member=clean.getJSONArray("members").getJSONObject(0);
+            assertTrue(member.getBoolean("returned"));
+            assertEquals("choice-band",member.getJSONObject("loadout").getJSONArray("worn").getJSONObject(0).getString("b"));
+            assertFalse(clean.toString().contains("private"));
+        }
+        source.put("lastParty","invalid");
+        assertThrows(Exception.class,()->InternetPolicy.state(source,"stun-only"));
+    }
 }

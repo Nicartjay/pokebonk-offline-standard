@@ -9,10 +9,11 @@ import {readRentalSnapshot} from "./rental-snapshot.mjs";
 import {addReviewedImages} from "./asset-additions.mjs";
 import {CSP} from "../desktop/protocol.mjs";
 import {addRecord} from "../runtime/records.js";
+import {ast,nodesOf,maybeName} from "../../scripts/source.ts";
 
 const accepted = JSON.parse(await readFile("standard/accepted.json", "utf8"));
-if (accepted.build !== "mwxeoqzj") throw Error("Review this preview for the next candidate.");
-const {patchSnapshot} = await import("../adapters/mwxeoqzj.mjs");
+if (!["mwxeoqzj","mx3w6s4u"].includes(accepted.build)) throw Error("Review this preview for the next candidate.");
+const {patchSnapshot} = await import("../adapters/"+accepted.build+".mjs");
 const snapshot = await readSnapshotManifest(accepted.snapshot);
 if (snapshot.digest !== accepted.digest) throw Error("Preview snapshot identity mismatch.");
 const vendor = path.resolve(accepted.snapshot, "game");
@@ -27,6 +28,15 @@ async function pristine(name) {
 const input = new Map(await Promise.all(snapshot.files.filter(entry =>
   entry.name === "index.html" || entry.name.endsWith(".js")).map(async entry => [entry.name, await pristine(entry.name)])));
 const {files, modules} = patchSnapshot(input, {artworkNames: inventory.keys()});
+const versusRoom=[...files].find(([name,bytes])=>/^assets\/versusroom-/.test(name)&&name.endsWith(".js")&&bytes.toString().includes("vsr-stage"));
+const versusFlow=[...files].find(([name,bytes])=>/^assets\/versusmatch-/.test(name)&&name.endsWith(".js")&&bytes.toString().includes("vs-draft"));
+if(versusFlow){
+  const ctor=nodesOf(ast(versusFlow[1].toString()),"VariableDeclarator",node=>node.init?.type==="ClassExpression"&&
+    ["drawDraft","drawReveal","take"].every(key=>node.init.body.body.some(method=>maybeName(method.key)===key)));
+  if(ctor.length!==1)throw Error("Review the source-only Versus draft preview.");
+  files.set(versusFlow[0],Buffer.concat([versusFlow[1],Buffer.from(
+    `\nexport async function __previewDraft(app,view){const flow=new ${ctor[0].id.name}(app,view.id,async()=>structuredClone(view));await flow.start();return flow;}\n`)]));
+}
 await addReviewedImages(files, accepted.build);
 const rentals = await readRentalSnapshot(accepted);
 files.set("offline/rentals/catalog.json", rentals.bytes);
@@ -69,6 +79,7 @@ const bootstrap = `(()=>{
   const resultsPreview=new URL(location.href).searchParams.has("coop-results-preview");
   const bossesPreview=new URL(location.href).searchParams.has("bosses-preview")||statusPreview||textPreview||resultsPreview;
   const cloudPreview=new URL(location.href).searchParams.has("cloud-preview");
+  const versusConnectionPreview=new URL(location.href).searchParams.has("versus-connection-preview");
   const optionsPreview=new URL(location.href).searchParams.has("app-options-preview");
   const showcasePreview=new URL(location.href).searchParams.has("showcase-preview");
   let previewRoom;
@@ -86,7 +97,18 @@ const bootstrap = `(()=>{
         console.error("Sample room could not launch.");
       }
     }});
+  if(versusConnectionPreview)window.PokeBonkLAN=Object.freeze({
+    // Layout fixture only. Capability flags do not contact or enable a service.
+    state:()=>({phase:"idle",members:[],linked:false,
+      interfaces:[{label:"Wi-Fi",address:"192.168.1.10"}],
+      capabilities:{internetReady:true,relayReady:true}}),
+    send:()=>false,
+  });
   if(recordsPreview)saved.state.records=${JSON.stringify(sampleRecords)};
+  if(new URL(location.href).searchParams.has("tablet-home-preview"))Object.assign(saved.state.profile,{
+    avatar:"tr:visionary",frame:"s2",title:"s2",
+    cosmetics:["tr:visionary","frame:s2","title:s2"],
+  });
   if(textPreview){
     // Disposable profile only, so the original Pokédex+ can display Oddish.
     saved.state.profile.league.push(43);saved.state.profile.unlocked.push(43);
@@ -112,7 +134,7 @@ const bootstrap = `(()=>{
     document.documentElement.dataset.standardPlatform=android?"android":"darwin";
     document.documentElement.dataset.standardFullscreen="true";
     const note=document.createElement("span");
-    note.textContent="SOURCE PREVIEW · "+(showcasePreview?"Trainer Card Showcase · sample save":optionsPreview?"app options · SAMPLE update data / no download or cloud service":resultsPreview?"co-op results · staged run / no connected devices":textPreview?"Android text outlines · sample save / staged combat labels":statusPreview?"restored status artwork · staged Poison/Paralysis":cloudPreview?"optional cloud UI · no service connected":bossesPreview?"integrated compact boss HUD · not a connected match":recordsPreview?"sample save & records":"sample save")+" · v${config.version} · game ${accepted.version} · not a packaged build";
+    note.textContent="SOURCE PREVIEW · "+(versusConnectionPreview?"sample connection controls · no service or room":showcasePreview?"Trainer Card Showcase · sample save":optionsPreview?"app options · SAMPLE update data / no download or cloud service":resultsPreview?"co-op results · staged run / no connected devices":textPreview?"Android text outlines · sample save / staged combat labels":statusPreview?"restored status artwork · staged Poison/Paralysis":cloudPreview?"optional cloud UI · no service connected":bossesPreview?"integrated compact boss HUD · not a connected match":recordsPreview?"sample save & records":"sample save")+" · v${config.version} · game ${accepted.version} · not a packaged build";
     Object.assign(note.style,{position:"fixed",bottom:"3px",left:"8px",zIndex:"50000",padding:"3px 7px",
       borderRadius:"5px",background:"#19152ae8",color:"#fff",font:"700 9px system-ui",pointerEvents:"none"});
     document.body.append(note);
@@ -256,7 +278,24 @@ const bootstrap = `(()=>{
       Object.assign(preview.style,{position:"fixed",bottom:"24px",right:"12px",zIndex:"50001"});
       preview.onclick=()=>{
         if(!window.PokeBonkNativeApp||!window.PokeBonkOpenLocalRoom)return;
-        window.PokeBonkOfflineUI.localCoopPreview();preview.remove();
+        if(!new URL(location.href).searchParams.has("appearance-preview")){
+          window.PokeBonkOfflineUI.localCoopPreview();preview.remove();return;
+        }
+        void import("/offline/lan-lobby.js").then(({LanLobby})=>{
+          const app=window.PokeBonkNativeApp;
+          Object.assign(app.meta.profile,{avatar:"tr:visionary",frame:"s3c-1",title:"idea"});
+          const sample={preview:true,phase:"lobby",role:"host",me:"lan-preview-self",code:"BONK",
+            connectionMode:"lan",linked:false,settings:{biome:"forest",tier:0},seats:{discoverable:false,capacity:4},rulesAt:Date.now(),
+            members:[
+              {id:"lan-preview-self",slot:0,name:"Preview Trainer",species:4,ready:true,
+                appearance:{avatar:"tr:visionary",frame:"s3c-1",title:"idea",skins:[]}},
+              {id:"lan-preview-friend",slot:1,name:"Sample Friend",species:155,ready:true,
+                appearance:{avatar:"tr:champion",frame:"s2",title:"s2",skins:[155]}},
+              {id:"lan-preview-friend2",slot:2,name:"Sample Explorer",species:25,ready:false,
+                appearance:{avatar:"mon:25s",frame:"s3i-1",title:"s1",skins:[25]}},
+            ]};
+          window.PokeBonkOpenLocalRoom(app,new LanLobby(sample,()=>{}));preview.remove();
+        });
       };
       document.body.append(preview);
     }
@@ -275,13 +314,42 @@ const bootstrap = `(()=>{
         exp.gear.band=rules.normalizeItem({id:exp.next++,b:"power-band",lv:1,r:1,s:456,d:100});
         if(!exp.gear.band)delete exp.gear.band;
         const summary={worn:[{b:"choice-band",r:1,lv:1}],bag:0,risk:60,ins:0};
+        const appearancePreview=new URL(location.href).searchParams.has("appearance-preview");
+        if(appearancePreview)Object.assign(app.meta.profile,{avatar:"tr:visionary",frame:"s3c-1",title:"idea"});
         const sample={preview:true,phase:"lobby",role:"host",me:"lan-preview-self",
           code:"BONK",connectionMode:"lan",linked:false,settings:{biome:"wilds",tier:4},
           seats:{discoverable:false,capacity:4},rulesAt:Date.now(),
-          members:[{id:"lan-preview-self",slot:0,name:"Preview Trainer",species:4,ready:true,loadout:summary},
-            {id:"lan-preview-friend",slot:1,name:"Sample Teammate",species:155,ready:false,loadout:summary}]};
+          members:[{id:"lan-preview-self",slot:0,name:"Preview Trainer",species:4,ready:true,loadout:summary,
+            ...(appearancePreview?{appearance:{avatar:"tr:visionary",frame:"s3c-1",title:"idea",skins:[]}}:{})},
+            {id:"lan-preview-friend",slot:1,name:"Sample Teammate",species:155,ready:false,loadout:summary,
+              ...(appearancePreview?{appearance:{avatar:"tr:champion",frame:"s2",title:"s2",skins:[155]}}:{})}]};
         const room=new LanLobby(sample,()=>{});
         window.PokeBonkUseExpeditionRoom(app,room);preview.remove();
+      };
+      document.body.append(preview);
+    }
+    if(new URL(location.href).searchParams.has("versus-room-preview")||new URL(location.href).searchParams.has("versus-draft-preview")){
+      const preview=document.createElement("button"),draft=new URL(location.href).searchParams.has("versus-draft-preview");
+      preview.textContent=draft?"Show sample Versus draft":"Show sample Versus room";preview.className="btn small blue";
+      Object.assign(preview.style,{position:"fixed",bottom:"24px",right:"12px",zIndex:"50001"});
+      preview.onclick=async()=>{
+        const app=window.PokeBonkNativeApp;
+        if(!app?.backend?.versusRules)return;
+        const roster=[...app.backend.versusRules.roster.keys()].slice(0,24);
+        const me={id:"lan-preview-self",name:"Preview Trainer",avatar:"tr:visionary",frame:"s3c-1",title:"idea",
+          tag:"OFF",species:4,ready:false,wins:2,league:roster,accepted:true,banned:false,picked:false,bans:[],pick:null};
+        const foe={...me,id:"lan-preview-friend",name:"Sample Opponent",species:7,avatar:"tr:champion",frame:"s2",title:"s2",wins:1};
+        if(draft){
+          const {__previewDraft}=await import("/${versusFlow?.[0]??"offline/unsupported.js"}");
+          await __previewDraft(app,{id:"lan-design-preview",seed:12345,queue:"friendly",phase:"ban",
+            me,foe,until:Date.now()+20000,now:Date.now(),signals:[]});
+        }else{
+          await import("/${versusRoom?.[0]??"offline/unsupported.js"}");
+          const room={code:"BONK",me:"host",host:me,guest:foe,played:3,blocked:null};
+          app.backend.versus=async(_account,route)=>route==="/versus/room"?{room}:room;
+          await window.PokeBonkOpenVersusRoom(app);
+        }
+        preview.remove();
       };
       document.body.append(preview);
     }

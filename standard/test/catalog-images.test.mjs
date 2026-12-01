@@ -7,7 +7,7 @@ async function catalogs(){
   const accepted=JSON.parse(await readFile("standard/accepted.json","utf8"));
   const snapshot=JSON.parse(await readFile(accepted.snapshot+"/snapshot.json","utf8"));
   const selected=snapshot.files.filter(entry=>
-    /^assets\/(?:assets-|cosmetics-|expedition-|dom-).*\.js$/.test(entry.name)||entry.name==="data/items.json");
+    /^assets\/(?:assets-|math-|cosmetics-|expedition-|dom-).*\.js$/.test(entry.name)||entry.name==="data/items.json");
   const files=new Map(await Promise.all(selected.map(async entry=>
     [entry.name,await readFile(accepted.snapshot+"/game/"+entry.name)])));
   files.set("offline/appearance.js",await readFile("standard/runtime/appearance.js"));
@@ -23,7 +23,7 @@ test("computed appearance and Expedition artwork distinguishes generated looks f
   }
   assert.equal(refs.optional.size,5);
   assert.ok(refs.required.has("assets/ui/frames/look-stone.png"));
-  assert.equal(refs.families["trainer portrait catalog"],33);
+  assert.equal(refs.families["trainer portrait catalog"],50);
   assert.ok(refs.required.has("assets/ui/avatars/visionary-fg.png"));
   assert.equal(refs.required.has("assets/ui/avatars/visionary.png"),false);
   assert.equal(refs.families["relic artwork"],47);

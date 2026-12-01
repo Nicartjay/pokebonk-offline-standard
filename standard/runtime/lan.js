@@ -2,6 +2,8 @@
 // Only the native shell can establish a session. No renderer RTC or sockets.
 import {RunRecovery} from "./run-recovery.js";
 import {ExpeditionTeamIO} from "./expedition-team.js";
+import {projectCoopMember} from "./appearance.js";
+import {startNativeVersus} from "./versus.js";
 const bridge = globalThis.PokeBonkLAN ?? globalThis.PokeBonkLANAndroid;
 const read = () => {
   try {
@@ -24,7 +26,7 @@ export class LocalRoom {
     this.me = session.me;
     this.room = {id: session.match.party, party: session.match.party, state: "playing",
       biome: session.match.biome, tier: session.match.tier, mode: session.match.mode, host: session.members[0].id,
-      members: structuredClone(session.members)};
+      members: structuredClone(session.members).map(projectCoopMember)};
     this.recovery = new RunRecovery(this);
     if(session.match.mode==="expedition")this.expeditionIO=new ExpeditionTeamIO(this);
     this.mine = this.room.members.find(member => member.id === this.me);
@@ -122,6 +124,12 @@ function launchState() {
     const chosen=app.backend.state.activeRun?.ticket?.config;
     if(!chosen){app.notice("The prepared co-op ticket is missing. Your save is preserved.");send("failed");return;}
     Object.assign(room.room,{biome:chosen.biome,tier:chosen.mode==="expedition"?4:chosen.tier,mode:chosen.mode});
+    if(chosen.mode==="versus"){
+      room.room.tier=8;
+      document.dispatchEvent(new Event("standard:lan-launch"));
+      void startNativeVersus(session,room,app.backend).catch(error=>{app.notice(error.message);send("failed");});
+      return;
+    }
     document.dispatchEvent(new Event("standard:lan-launch"));
     void app.startRun({...chosen,species:mine.species,
       boosts: [], coop: {party: session.match.party, room}}).then(ok => {

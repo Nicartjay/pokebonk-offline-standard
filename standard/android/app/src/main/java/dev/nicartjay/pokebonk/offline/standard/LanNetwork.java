@@ -122,13 +122,17 @@ final class LanNetwork implements AutoCloseable {
                         listingState=LanPolicy.listing(new JSONObject().put("status",listed.length()>0?"ready":"empty").put("rooms",listed),"lan").toString();publish();return;
                     }
                     List<JSONObject> candidates=new ArrayList<>();
-                    for(JSONObject room:rooms)if("code".equals(kind)?CoopCodes.lan(room.getString("id")).equals(code):CoopRules.matches(room.optJSONObject("settings"),data.optString("destination")))candidates.add(room);
+                    for(JSONObject room:rooms){
+                        boolean versus=room.optJSONObject("settings")!=null&&room.getJSONObject("settings").optInt("tier")==8;
+                        if(versus!="versus".equals(data.optString("destination")))continue;
+                        if("code".equals(kind)?CoopCodes.lan(room.getString("id")).equals(code):CoopRules.matches(room.optJSONObject("settings"),data.optString("destination")))candidates.add(room);
+                    }
                     if("code".equals(kind))LanPolicy.require(candidates.size()==1,candidates.isEmpty()?
                         "No compatible LAN room has that code. Check the host and Wi-Fi.":"More than one host has that code. Ask them to create a new room.");
                     if(candidates.isEmpty()){findStatus("empty",0,null);return;}
                     findStatus("joining",rooms.size(),null);
                     if("code".equals(kind)){phase="idle";current="{\"phase\":\"idle\",\"members\":[],\"linked\":false}";}
-                    command("join",new JSONObject().put("species",species).put("invitation",candidates.get(0).getString("invitation")),serial);
+                    command("join",new JSONObject().put("species",species).put("destination",data.optString("destination")).put("invitation",candidates.get(0).getString("invitation")),serial);
                 }catch(Exception error){searchFailure(serial,kind,error.getMessage());}
             },message->searchFailure(serial,kind,message));
       }catch(Exception error){searchFailure(serial,kind,error.getMessage());}
@@ -197,7 +201,9 @@ final class LanNetwork implements AutoCloseable {
             LanPolicy.require(!p.getBoolean("unfinished"),"Finish or explicitly end your preserved run before joining local co-op.");
             int species=data.getInt("species");LanPolicy.require(owned(p,species),"Choose an owned Pokémon.");
             String name=p.optString("name").replaceAll("[\\x00-\\x1f\\x7f]","");if(name.length()>24)name=name.substring(0,24);
-            JSONObject member=new JSONObject().put("id","lan-"+UUID.randomUUID()).put("name",name).put("species",species).put("maps",CoopRules.maps(p.optJSONObject("maps")));
+            JSONObject member=new JSONObject().put("id","lan-"+UUID.randomUUID()).put("name",name).put("species",species).put("maps",CoopRules.maps(p.optJSONObject("maps")))
+                .put("appearance",CoopAppearance.view(p.optJSONObject("appearance")));
+            if("versus".equals(data.optString("destination")))member.put("roster",CoopAppearance.roster(p.getJSONArray("league")));
             stop("",false);operationEpoch=epoch;phase="connecting";
             if("host".equals(action)){
                 String address=data.optString("address");Network selected=null;for(Network n:networks())if(n.address.equals(address))selected=n;
@@ -271,6 +277,13 @@ final class LanNetwork implements AutoCloseable {
         try{
             if("refresh".equals(channel)){publish();return;}
             if("leave".equals(channel)){stop("",false);return;}
+            if("room-appearance".equals(channel)){
+                if(!phase.matches("hosting|lobby"))return;
+                final long before=epoch;JSONObject appearance=CoopAppearance.view(profile.get().optJSONObject("appearance"));
+                if(before==epoch&&phase.matches("hosting|lobby"))
+                    input(new JSONObject().put("type","action").put("action","appearance").put("data",appearance));
+                return;
+            }
             JSONObject wrapper=LanPolicy.parse("{\"data\":"+json+"}",49000);Object data=wrapper.opt("data");
             if("room-return".equals(channel)){
                 CoopRules.returned(profile.get(),LanPolicy.parse(current,24000),data);

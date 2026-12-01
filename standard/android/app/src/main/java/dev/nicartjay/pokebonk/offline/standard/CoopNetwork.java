@@ -121,7 +121,9 @@ final class CoopNetwork implements AutoCloseable {
                         if(generation!=epoch||disposed)return;
                         String name=p.optString("name").replaceAll("[\\x00-\\x1f\\x7f]","");if(name.length()>24)name=name.substring(0,24);
                         input(new JSONObject().put("type",action).put("gateway",gateway).put("identity",identity)
-                            .put("player",new JSONObject().put("name",name).put("maps",CoopRules.maps(p.optJSONObject("maps")))).put("data",data));
+                            .put("player",new JSONObject().put("name",name).put("maps",CoopRules.maps(p.optJSONObject("maps")))
+                                .put("appearance",CoopAppearance.view(p.optJSONObject("appearance")))
+                                .put("roster","versus".equals(data.optString("destination"))?CoopAppearance.roster(p.getJSONArray("league")):new org.json.JSONArray())).put("data",data));
                     }
                 }catch(Exception error){
                     synchronized(CoopNetwork.this){
@@ -149,6 +151,15 @@ final class CoopNetwork implements AutoCloseable {
                 if(disposed||!internet||generation!=epoch)return;
                 Object data=new org.json.JSONTokener(text).nextValue();JSONObject state=new JSONObject(current);String phase=state.optString("phase");
                 if("failed".equals(channel)){stop("Co-op preparation failed. Your save is preserved.",true);return;}
+                if("room-appearance".equals(channel)){
+                    if(!phase.matches("hosting|lobby"))return;
+                    JSONObject appearance=CoopAppearance.view(profile.get().optJSONObject("appearance"));
+                    synchronized(CoopNetwork.this){
+                        if(!disposed&&internet&&generation==epoch&&new JSONObject(current).optString("phase").matches("hosting|lobby"))
+                            input(new JSONObject().put("type","action").put("channel",channel).put("data",appearance));
+                    }
+                    return;
+                }
                 if("room-return".equals(channel)){
                     CoopRules.returned(profile.get(),state,data);
                 }else if("prepared".equals(channel)){

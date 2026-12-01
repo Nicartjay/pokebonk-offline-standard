@@ -1,6 +1,7 @@
 // Data validation shared by the native LAN controller and bundled game adapter.
 import {recoveryState, peerLinks} from "./coop-recovery.mjs";
 import {coopMaps,coopSettings,coopSeats,coopGameConfig,coopRuleTime,coopLoadout} from "./coop-rules.mjs";
+import {coopAppearance,versusRoster} from "./coop-appearance.mjs";
 export const LAN_PROTOCOL = 2;
 export const LAN_MAX_MESSAGE = 48 * 1024;
 export const LAN_MAX_SNAPSHOT = 16 * 1024;
@@ -62,6 +63,8 @@ export function lanState(value) {
     if(!m||!id(m.id)||typeof m.name!=="string"||m.name.length>24||!Number.isInteger(m.species)||m.species<1||m.species>10000||
       !Number.isInteger(m.slot)||m.slot<0||m.slot>3||typeof m.ready!=="boolean")throw Error("Invalid native LAN member.");
     return {id:m.id,name:m.name,species:m.species,slot:m.slot,ready:m.ready,maps:coopMaps(m.maps),
+      ...(m.appearance!==undefined?{appearance:coopAppearance(m.appearance)}:{}),
+      ...(m.roster!==undefined?{roster:versusRoster(m.roster)}:{}),
       ...(m.returned===true?{returned:true}:{}),
       ...(m.loadout!==undefined?{loadout:coopLoadout(m.loadout)}:{})};
   });

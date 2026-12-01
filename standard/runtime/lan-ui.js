@@ -13,6 +13,12 @@ export function installLanUI(api, config, {el, button, modal}) {
   installVoiceUI(api,{el});
   api.coopModeUnavailable=coopModeUnavailable;
   api.coopRoomCapacity=room=>[2,3,4].includes(room?.room?.want)?room.room.want:4;
+  api.expeditionTrainerPortrait=(member,fallback)=>globalThis.PokeBonkCoopPresentation?.avatar(member,46)??fallback();
+  api.expeditionTrainerTitle=member=>{
+    const name=globalThis.PokeBonkCoopPresentation?.title(member);
+    return name?el("small",name,"cp-title offline-exp-trainer-title"):null;
+  };
+  api.coopTrainerTag=()=>el("span","[OFF]","offline-clan-tag");
   api.coopRoomModeHint=mode=>({
     classic:"Classic zones, shared bosses and your chosen difficulty. Progress is saved locally.",
     survival:"Survive the growing horde together. Your team’s best runs stay on this device.",
@@ -38,6 +44,8 @@ export function installLanUI(api, config, {el, button, modal}) {
     room.connectionMode==="turn-fallback"?"Co-op · STUN + TURN fallback":"Local co-op · LAN";
   const active = s => ["hosting", "lobby", "preparing", "playing"].includes(s.phase);
   const showRoom = s => {
+    const app=globalThis.PokeBonkNativeApp;
+    if(!app||app.starting||app.run)return;
     roomPicker?.close();
     current?.close();
     if (!lobby || lobby.me !== s.me || !lobby.open) {
@@ -45,15 +53,20 @@ export function installLanUI(api, config, {el, button, modal}) {
       lobby = new LanLobby(s, (channel, data) => api.lan?.send?.(channel, data));
     }
     else lobby.update(s, false);
-    if(s.settings?.tier===4&&globalThis.PokeBonkUseExpeditionRoom)
-      globalThis.PokeBonkUseExpeditionRoom(globalThis.PokeBonkNativeApp,lobby);
-    else globalThis.PokeBonkOpenLocalRoom(globalThis.PokeBonkNativeApp, lobby);
+    if(s.settings?.tier===8&&globalThis.PokeBonkOpenVersusRoom){
+      app.coopRoom=lobby;void globalThis.PokeBonkOpenVersusRoom(app);
+    }else if(s.settings?.tier===4&&globalThis.PokeBonkUseExpeditionRoom)
+      globalThis.PokeBonkUseExpeditionRoom(app,lobby);
+    else globalThis.PokeBonkOpenLocalRoom(app, lobby);
   };
   let expeditionSync=false,expeditionStateKey;
   api.syncExpeditionRoom=()=>{
     if(expeditionSync)return;
     const app=globalThis.PokeBonkNativeApp,s=state();
-    if(s.settings?.tier!==4||!active(s)||app?.run?.state==="play")return;
+    // The playing phase owns a different facade with the live engine and
+    // transfer ledger. Rendering a stale lobby callback must not replace it,
+    // including before startRun resolves, while paused, or during settlement.
+    if(!app||app.starting||app.run||s.settings?.tier!==4||!["hosting","lobby","preparing"].includes(s.phase))return;
     expeditionSync=true;
     try{
       const key=JSON.stringify(s);
@@ -191,6 +204,7 @@ export function installLanUI(api, config, {el, button, modal}) {
     if(search.status==="joining")return "Open room found. Connecting…";
     if(search.status==="empty")return "No compatible rooms found. Create a room or refresh Pick Rooms.";
     if(search.status==="error")return search.message??"Couldn’t find a room. Try Pick Rooms or enter a room code.";
+    if(form.destination==="versus")return form.connectionMode==="lan"?"Friendly Versus rooms on this network · 2 trainers":"Compatible friendly Versus rooms · 2 trainers";
     return form.connectionMode==="lan"?"Open rooms on this network · 2–4 trainers":"Compatible Internet rooms · 2–4 trainers";
   };
   api.cancelLanSearch = () => api.lan?.send?.("cancel-find");
@@ -363,6 +377,7 @@ export function installLanUI(api, config, {el, button, modal}) {
   api.lanHomeTools = (app,{destination=""}={}) => {
     form.destination=destination;
     const group=el("div",null,"offline-lan-fields");
+    group.dataset.lanConnectionMode=form.connectionMode;
     group.append(defaultPick(app));
     const selected=el("input");selected.type="hidden";selected.dataset.lanField="destination";selected.value=destination;group.append(selected);
     group.append(modeField(),networkField("Host on this network"));
@@ -387,7 +402,7 @@ export function installLanUI(api, config, {el, button, modal}) {
     wrap.append(el("span","Connection"));
     const input=el("input");input.type="hidden";input.dataset.lanField="connection-mode";
     input.value=coopConnectionMode(value);
-    const picker=createScopeDropdown({label:"Co-op connection mode",value:input.value,
+    const picker=createScopeDropdown({label:form.destination==="versus"?"Versus connection mode":"Co-op connection mode",value:input.value,
       options:COOP_CONNECTION_MODES.map(option=>({...option,
         ...(option.value==="turn-fallback"&&internetReady()&&state().capabilities?.relayReady!==true?{subtitle:"Direct first · relay currently disabled"}:{})})),
       onChange:next=>{
@@ -408,6 +423,8 @@ export function installLanUI(api, config, {el, button, modal}) {
     const busy=active(s)||s.phase==="connecting"||["searching","joining"].includes(s.discovery?.status);
     const unfinished=globalThis.PokeBonkNativeApp?.backend?.state;
     for(const root of document.querySelectorAll?.(".offline-lan-home,.offline-lan-card")??[]){
+      for(const fields of root.querySelectorAll(".offline-lan-fields"))
+        fields.dataset.lanConnectionMode=form.connectionMode;
       for(const link of root.querySelectorAll("[data-standard-lan-action]")){
         const action=link.dataset.standardLanAction;
         if(!["host","join","find","browse"].includes(action))continue;
@@ -419,7 +436,13 @@ export function installLanUI(api, config, {el, button, modal}) {
       for(const node of root.querySelectorAll(".offline-lan-mode button"))node.disabled=active(s)||s.phase==="connecting";
       for(const node of root.querySelectorAll(".offline-lan-interface"))node.hidden=!lan;
       const note=root.querySelector("[data-lan-status]");
-      if(note)note.textContent=s.error??(s.phase==="connecting"?(lan?"Connecting to the local host…":"Connecting peer links before joining…"):modeMessage());
+      const friendlyNote=lan?"Same app build · same Wi-Fi or hotspot":
+        !internetReady()?"Internet setup unavailable. LAN remains available.":
+        form.connectionMode==="stun-only"?"Same build · direct only · never TURN":
+        s.capabilities?.relayReady===true?"Same build · direct first · TURN if needed":
+          "Direct first · TURN relay currently unavailable";
+      if(note)note.textContent=s.error??(s.phase==="connecting"?(lan?"Connecting to the local host…":"Connecting peer links before joining…"):
+        root.classList.contains("offline-versus-entry")?friendlyNote:modeMessage());
       const find=root.querySelector("[data-lan-find-status]");
       if(find)find.textContent=findMessage();
       const finder=root.querySelector(".cp-find p");if(finder)finder.textContent=lan?"Automatically join a compatible open room on your Wi-Fi or hotspot.":"Find an open Internet room with a matching build and connection mode.";

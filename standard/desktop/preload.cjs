@@ -12,7 +12,7 @@ contextBridge.exposeInMainWorld("PokeBonkLAN", Object.freeze({
       if(Number.isInteger(data)&&data>=0&&data<=100)ipcRenderer.send("standard:lan-game",channel,data);
       return;
     }
-    if(!["ctl","snap","prepared","failed","leave","refresh","cancel-find","room-ready","room-start","room-pick","room-chat","room-settings","room-seats","room-loadout","room-return"].includes(channel))return;
+    if(!["ctl","snap","prepared","failed","leave","refresh","cancel-find","room-ready","room-start","room-pick","room-chat","room-settings","room-seats","room-loadout","room-return","room-appearance"].includes(channel))return;
     const text=JSON.stringify(data??null);
     if(text.length<=48000)ipcRenderer.send("standard:lan-game",channel,data);
   },

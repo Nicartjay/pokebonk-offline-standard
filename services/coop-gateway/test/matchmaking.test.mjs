@@ -56,6 +56,59 @@ function harness(){
   return {env,call,player,create,socket};
 }
 
+for(const connectionMode of ["stun-only","turn-fallback"])test(`${connectionMode} Versus isolates discovery, enforces two ready seats and resets the saved-room barrier`,async()=>{
+  const h=harness(),selection={protocolVersion:3,connectionMode,destination:"versus",roster:[155,4,7,4]};
+  const host=await h.create({...selection,discoverable:true}),hs=await h.socket(host);
+  const coop=await h.create({protocolVersion:3,connectionMode,discoverable:true});await h.socket(coop);
+  const query=h.player("Opponent",selection);
+  assert.deepEqual((await h.call("/v1/matchmaking/rooms",query)).value.rooms.map(room=>room.code),[host.code]);
+  assert.equal((await h.call(`/v1/rooms/${host.code}/join`,h.player("Wrong mode",{protocolVersion:3,connectionMode}))).status,409);
+  assert.equal((await h.call(`/v1/rooms/${coop.code}/join`,query)).status,409);
+  const joined=await h.call(`/v1/rooms/${host.code}/join`,query);assert.equal(joined.status,200);
+  const guest=joined.value,gs=await h.socket(guest),room=h.env.ROOMS.get(host.code);
+  assert.equal((await h.call(`/v1/rooms/${host.code}/join`,query)).status,409);
+  let saved=await room.ctx.storage.get("room");
+  assert.equal(saved.capacity,2);assert.ok(saved.members.every(member=>!member.ready));
+  assert.deepEqual(room.snapshot(saved).members[0].roster,[4,7,155]);
+  const send=(socket,value)=>room.webSocketMessage(socket,JSON.stringify(value));
+  await send(hs,{type:"link",peer:guest.member,open:true,round:0});
+  await send(gs,{type:"link",peer:host.member,open:true,round:0});
+  assert.equal(room.snapshot(await room.ctx.storage.get("room")).linked,true);
+  await send(hs,{type:"seats",value:{discoverable:true,capacity:4}});
+  assert.equal((await room.ctx.storage.get("room")).capacity,2);
+  for(const socket of [hs,gs])await send(socket,{type:"ready",ready:true});
+  await send(hs,{type:"start"});
+  saved=await room.ctx.storage.get("room");assert.equal(saved.phase,"preparing");
+  assert.equal(saved.match.mode,"versus");
+  const party=saved.match.party;
+  for(const socket of [hs,gs])await send(socket,{type:"prepared",party});
+  await send(gs,{type:"returned",party});
+  assert.equal((await room.ctx.storage.get("room")).phase,"playing");
+  await send(hs,{type:"returned",party});
+  saved=await room.ctx.storage.get("room");
+  assert.equal(saved.lastParty,party);assert.equal(saved.phase,"lobby");
+  assert.ok(saved.members.every(member=>!member.ready));
+  assert.doesNotMatch(JSON.stringify(room.snapshot(saved)),/tokenHash|sessionToken|joinSecret/);
+});
+
+for(const connectionMode of ["stun-only","turn-fallback"])test(`${connectionMode} shares equipped cosmetics without credentials or changing readiness`,async()=>{
+  const h=harness(),appearance={avatar:"tr:visionary",frame:"s3c-1",title:"idea",skins:[4]};
+  const host=await h.create({protocolVersion:3,connectionMode,appearance:{...appearance,token:"never"}});
+  const hs=await h.socket(host);
+  const guest=(await h.call(`/v1/rooms/${host.code}/join`,h.player("Friend",{protocolVersion:3,connectionMode,appearance}))).value;
+  const gs=await h.socket(guest),room=h.env.ROOMS.get(host.code),state=await room.ctx.storage.get("room");
+  const peer=state.members.find(member=>member.id===guest.member);peer.pending=false;peer.ready=true;
+  await room.persist(state);
+  assert.deepEqual(room.snapshot(state).members[0].appearance,appearance);
+  assert.equal(JSON.stringify(room.snapshot(state)).includes("never"),false);
+  await room.message(gs,JSON.stringify({type:"appearance",value:{...appearance,frame:"s2",credential:"never"}}));
+  const updated=await room.ctx.storage.get("room");
+  assert.equal(updated.members.find(member=>member.id===guest.member).appearance.frame,"s2");
+  assert.equal(updated.members.find(member=>member.id===host.member).appearance.frame,"s3c-1");
+  assert.equal(updated.members.find(member=>member.id===guest.member).ready,true);
+  assert.equal(JSON.stringify(room.snapshot(updated)).includes("never"),false);
+});
+
 for(const connectionMode of ["stun-only","turn-fallback"])test(`${connectionMode} voice signals are authenticated, direct-only and separate from game/relay traffic`,async()=>{
   const h=harness(),host=await h.create({protocolVersion:3,connectionMode}),hs=await h.socket(host);
   const guest=(await h.call(`/v1/rooms/${host.code}/join`,h.player("Guest",{protocolVersion:3,connectionMode}))).value;

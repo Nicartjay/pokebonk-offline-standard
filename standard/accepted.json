@@ -1,8 +1,8 @@
 {
-  "snapshot": "vendor/pokebonk-standard-0.10.36",
-  "version": "0.10.36",
-  "build": "mwxeoqzj",
-  "digest": "1e9733726a187b9f1fc5b58a7b4d5b638d965e30df789657978454dda4402a6f",
-  "adapter": "mwxeoqzj",
-  "review": "Local source candidate only. The 0.10.36 offline adapter binds the relocated services and checkpoint helpers to local progression and retains the original trainer-card editor without public profile/clan calls. Rental catalog refreshed against this exact pristine digest. Unfinished older-engine runs are preserved and not replayed on the new engine. Gameplay, native device checks, Internet co-op admission, packaging and publication are separate from this source refresh."
+  "snapshot": "vendor/pokebonk-standard-0.10.50-complete",
+  "version": "0.10.50",
+  "build": "mx3w6s4u",
+  "digest": "671f11d788f96d280873f91916d0300bf88e1570c1b3cdafb4fb702cfcafbd63",
+  "adapter": "mx3w6s4u",
+  "review": "On December 1, 2026 the owner confirmed the matching Mac ARM/Android build18 was working and explicitly approved committing, pushing and stable publication of 1.5.0. The approved tablet homepage and compact Versus LAN/STUN/TURN layouts retain normal progression and save identity. Build18 (849a509151c6d0e0b1278d310e4582c74cc3ade85e180caafff9a1d6bb0fd32d) passed 103 focused app tests, 33 gateway tests, 39 Android JVM tests, release lint, phone/tablet/desktop layout checks, matching packages and isolated packaged Mac startup/clean close. Production signaling passed native two-peer STUN-only and forced-TURN packet/barrier/return checks on one Mac; older original-engine LAN checks retain their build17 scope. The live gateway preserved all older identities and the normal TURN/voice guards. Final release preparation changes only the changelog release label and committed-source provenance, with an exact payload-difference check required before publication. The signed final digest must be admitted separately; no automatic unlocking, save conversion, credential rotation or billing changes are approved."
 }

@@ -1,17 +1,26 @@
 # Internet co-op gateway
 
-**Guarded TURN deployed for the current local test candidate.** Host, Join and
-Find use direct connections first, with optional five-minute TURN leases.
-The published v1.1.0 application remains LAN-only.
+**Gateway deployed for the approved 1.5.0 local test candidates on December 1,
+2026.** Host, Join and Find use direct connections first, with optional
+five-minute TURN leases. Both 1.5.0 payloads are admitted, preserving all nine
+older build identities; no application release or update-channel change was
+made.
 
-The owner approved the read-only monitor and residual pay-as-you-go risk.
-Account-wide TURN/SFU metering, the actual billing period, private secret
-provisioning, policy/security tests and package scans have been verified.
-The four-peer native check passed real relay traffic on all twelve directed
-links, chat, the prepared/start barrier, renewal beyond initial credential
-expiry, and leave/rehost. The final delayed revocation was confirmed separately
-after the provider retry, without issuing more credentials. Physical-device
-gameplay acceptance and application publication are still pending.
+The build18 focused live check used two native peers on one Mac and the real
+production gateway: Host, Browse, Find, code Join, data packets, prepared/start
+barrier and same-room return passed in both Internet modes. STUN-only requested
+no TURN; a fixture-only forced-relay check selected actual TURN on both peers.
+This is transport evidence, not physical Android or full Internet gameplay.
+An automatic usage-monitor-failure hold was cleared only after fresh complete
+provider usage and normal revocation/quota guards passed. Final pending/live
+leases were zero. Existing credentials, namespaces, cron, other bindings,
+operational cutoff, traffic limits and direct-only voice policy were retained.
+
+The owner previously approved the read-only monitor and residual pay-as-you-go
+risk. Earlier activation checks verified account-wide TURN/SFU metering, the
+actual billing period, private secret provisioning and a four-peer relay cycle
+including renewal beyond initial credential expiry. Those older checks are
+separate evidence, not a claim that build18 repeated that longer suite.
 
 Gateway: `https://pokebonk-offline-coop.nicartjay.workers.dev`
 
@@ -192,7 +201,7 @@ Prepare/verify one shared game payload. From the repository root, run
 it is not passed into the game configuration. The default STUN preparation
 requires TURN disabled; the explicitly approved guarded path above is separate.
 Use the live Worker settings as a baseline when a deploy carries forward
-previous releases. The allowlist supports up to nine accepted identities;
+previous releases. The allowlist supports up to twelve accepted identities;
 preparation fails instead of removing an older build if it is full.
 `--replace-test-builds` replaces the entire existing list with the prepared
 candidate. Never use it to retire released builds without deliberately

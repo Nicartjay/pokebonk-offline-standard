@@ -84,6 +84,8 @@ final class LanPolicy {
             require(id(m.optString("id"))&&ids.add(m.getString("id"))&&m.getString("name").length()<=24&&species>0&&species<=10000&&slot>=0&&slot<=3&&slots.add(slot)&&m.opt("ready") instanceof Boolean,"Invalid local player.");
             m.put("maps",CoopRules.maps(m.optJSONObject("maps")));
             if(m.has("loadout"))m.put("loadout",CoopRules.loadout(m.getJSONObject("loadout")));
+            if(m.has("appearance"))m.put("appearance",CoopAppearance.view(m.getJSONObject("appearance")));
+            if(m.has("roster"))m.put("roster",CoopAppearance.roster(m.getJSONArray("roster")));
         }
         value.put("settings",CoopRules.settings(value.optJSONObject("settings")));
         value.put("seats",CoopRules.seats(value.optJSONObject("seats"),members.length()));

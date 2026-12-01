@@ -96,7 +96,8 @@ export function reviewedBindings(input) {
   for (const [name, bytes] of input) {
     if (!name.endsWith(".js")) continue;
     const source = bytes.toString(), key = kind(name, source);
-    if (previous.has(key)) current.set(key, moduleInfo(name, source));
+    if (previous.has(key) || key==="math"&&input.get("index.html")?.toString().includes('content="mx3w6s4u"'))
+      current.set(key, moduleInfo(name, source));
   }
   // The 0.10.36 lifecycle imports its old save helpers from services.
   // Index the actual local import alias by the exported declaration's shape.
@@ -121,7 +122,7 @@ export function reviewedBindings(input) {
       main.shapes.set(shape, [...(main.shapes.get(shape) ?? []), ...bindings]);
     }
   }
-  const memo = new Map(), resolving = new Set();
+  const memo = new Map(), locations=new Map(), resolving = new Set();
   // 0.10.26 initializes App inside its module rather than exporting its class.
   // Audio also gained private-method renaming. Match its single instance by
   // the reviewed decoded-track lifecycle instead of its whole class hash.
@@ -150,6 +151,11 @@ export function reviewedBindings(input) {
     nodesOf(node, "TemplateLiteral", value => literal(value) === "dx-nb dx-hdbtn").length === 1 &&
     nodesOf(node, "CallExpression", call => maybeName(call.callee.property) === "researched").length === 1,
   "Pokédex entry and research-notebook controls");
+  semanticRole("menus",node=>node.type==="FunctionDeclaration"&&node.params.some(param=>param.type==="RestElement")&&
+    nodesOf(node,"CallExpression",call=>maybeName(call.callee.property)==="setScreen").length===1&&
+    [...nodesOf(node,"Literal"),...nodesOf(node,"TemplateLiteral")].some(value=>literal(value)===".mpk-pop")&&
+    nodesOf(node,"AssignmentExpression",value=>maybeName(value.left.property)==="menuCap").length===1,
+  "screen mount and guarded keyboard navigation");
   semanticRole("dom", node => node.type === "FunctionDeclaration" && node.params.length === 5 &&
     nodesOf(node, "Property", value => literal(value.key) === "--s").length === 1 &&
     nodesOf(node, "TemplateLiteral", value => value.quasis[0]?.value.cooked === "av").length === 1,
@@ -197,10 +203,11 @@ export function reviewedBindings(input) {
       if (imported) {
         const dependency = imported.module.slice(2).split("-")[0], oldDependency = previous.get(dependency);
         if (!oldDependency) throw new Error(`Unreviewed template dependency: ${id}`);
-        const local = resolve(dependency, oldDependency.exports.get(imported.exported));
-        const exported = one([...current.get(dependency).exports].filter(([, value]) => value === local), `export of ${id}`)[0];
+        const canonical=oldDependency.exports.get(imported.exported);
+        const local = resolve(dependency, canonical),owner=locations.get(dependency+":"+canonical)??current.get(dependency);
+        const exported = one([...owner.exports].filter(([, value]) => value === local), `export of ${id}`)[0];
         target = one([...next.imports].filter(([, value]) => value.module === "./" +
-          current.get(dependency).name.split("/").at(-1) && value.exported === exported), `import of ${id}`)[0];
+          owner.name.split("/").at(-1) && value.exported === exported), `import of ${id}`)[0];
       } else {
         const node = old.declarations.get(name);
         if (!node) throw new Error(`Unknown canonical template binding: ${id}`);
@@ -217,7 +224,14 @@ export function reviewedBindings(input) {
             return references[index]?.name === memo.get(key + ":" + dependency.name);
           });
         });
-        target = one(candidates, `semantic binding ${id}`);
+        if(!candidates.length){
+          // 0.10.50 moves data helpers and formatters from assets to math.
+          // Follow a uniquely identical reviewed declaration, not its name.
+          const moved=[...current.values()].filter(module=>module!==next)
+            .flatMap(module=>(module.shapes.get(shape)??[]).map(binding=>({module,binding})));
+          const match=one(moved,`relocated semantic binding ${id}`);
+          target=match.binding;locations.set(id,match.module);
+        }else target = one(candidates, `semantic binding ${id}`);
       }
       memo.set(id, target);
       return target;
@@ -227,9 +241,14 @@ export function reviewedBindings(input) {
     const binding = previous.get(key).exports.get(canonical);
     if (!binding) throw new Error(`Missing canonical backend export ${key}.${canonical}`);
     const local = resolve(key, binding);
-    return one([...current.get(key).exports].filter(([, value]) => value === local), `backend export ${key}.${canonical}`)[0];
+    return one([...(locations.get(key+":"+binding)??current.get(key)).exports].filter(([, value]) => value === local), `backend export ${key}.${canonical}`)[0];
   };
-  return {resolve, exported};
+  const exportedReference=(key,canonical)=>{
+    const binding=previous.get(key).exports.get(canonical);
+    resolve(key,binding);
+    return {file:(locations.get(key+":"+binding)??current.get(key)).name,exported:exported(key,canonical)};
+  };
+  return {resolve, exported,exportedReference};
 }
 
 const oneOrNone = values => values.length ? one(values, "lifecycle services module") : null;

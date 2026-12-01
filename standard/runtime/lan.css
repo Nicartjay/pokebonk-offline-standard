@@ -208,3 +208,46 @@ body > .cp-return { margin-top:var(--standard-titlebar-height,0px); -webkit-app-
   .offline-coop-recovery-head {padding-block:8px;}
   .offline-coop-recovery-body {padding-block:9px;}
 }
+/* Reuse the game's framed avatars and title labels in Expedition seats. */
+.offline-expedition-room .xt-mon{overflow:visible}
+.offline-expedition-room .xt-mon>.av{flex:none}
+.offline-expedition-room .xt-mon .av-pic img{max-width:100%;max-height:100%}
+.offline-expedition-room .xt-info .offline-exp-trainer-title{display:block;white-space:normal;overflow-wrap:anywhere;line-height:1.25}
+.offline-expedition-room .xt-name .offline-clan-tag{font-size:.72em;flex:none;margin-right:3px}
+.offline-lan-room .cp-slot-who>.cp-title{white-space:normal;overflow-wrap:anywhere;line-height:1.3}
+.offline-lan-room .cp-slot-who>.cp-title img{align-self:flex-start;margin-top:1px}
+.offline-versus-entry{display:flex;flex-direction:column;gap:12px;min-width:0}
+.offline-versus-entry>h2{font:900 20px/1.2 var(--font-title);margin:0}
+.offline-versus-entry .offline-lan-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%}
+/* Internet modes have no local-interface picker. Use the whole row instead
+   of leaving a half-empty grid and squeezing the selected STUN/TURN label. */
+.offline-versus-entry .offline-lan-fields[data-lan-connection-mode="stun-only"],
+.offline-versus-entry .offline-lan-fields[data-lan-connection-mode="turn-fallback"]{grid-template-columns:minmax(0,1fr)}
+.offline-versus-entry .lan-field{margin:0;min-width:0;gap:5px}
+.offline-versus-entry a.vs-btn{display:flex;align-items:center;justify-content:center;text-decoration:none;min-height:44px}
+.offline-versus-join{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:12px;width:min(100%,400px);margin-inline:auto}
+.offline-versus-join>.vs-btn{min-width:0;width:100%;padding-inline:16px}
+.offline-versus-room .vs-btn[data-standard-lan-action]{display:inline-flex;text-decoration:none;align-items:center;justify-content:center}
+.offline-versus-room .offline-lan-connection{font-size:12px}
+@media(max-width:600px){.offline-versus-entry .offline-lan-fields{grid-template-columns:1fr}}
+.offline-versus-home .vs-mid{justify-content:flex-start;overflow:auto;gap:10px;padding:8px 0}
+.offline-versus-home .vs-plates{display:grid;position:relative;inset:auto;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;flex:none;width:min(100%,440px);pointer-events:none}
+.offline-versus-home .vs-plate{position:static;inset:auto;transform:none;gap:5px;min-width:0}
+.offline-versus-home .vs-plate>small{margin-bottom:10px}
+.offline-versus-home .vs-plate .vs-ident-av,.offline-versus-home .vs-plate .vs-ident-q{zoom:1}
+.offline-versus-home .vs-ident-name{font-size:15px}
+.offline-versus-entry.vs-panel{width:min(100%,440px);padding:14px 16px;gap:8px;flex:none}
+/* vs-none is padded for an empty side panel upstream, not form helper text. */
+.offline-versus-entry .vs-none{margin:0;padding:0;font-size:12px;line-height:1.35;text-align:center}
+.offline-versus-entry .cp-seek-n{min-height:0;font-size:11px;line-height:1.3}
+.offline-versus-entry [data-lan-status]{max-width:100%;overflow-wrap:anywhere}
+.offline-vs-panel-body{padding:12px 18px}
+.offline-vs-panel-body .vs-none{margin:0;font-size:13px;line-height:1.35}
+.offline-vs-details>.offline-vs-panel-body{padding:0}
+.offline-vs-details .vsr-rule>div{min-width:0;overflow-wrap:anywhere}
+.offline-versus-entry .mm-sp-scope-btn{background:#12162d;color:var(--vs-bone);border:1px solid var(--vs-line);border-radius:4px;gap:6px;padding:7px 9px}
+.offline-versus-entry .mm-sp-scope-btn b{font-size:13px}
+.offline-versus-entry .mm-sp-scope-btn small{color:var(--vs-muted);font-size:10px;line-height:1.2}
+.offline-versus-entry .mm-sp-scope-btn .offline-scope-icon{width:20px;height:20px}
+.offline-versus-entry .offline-lan-join input[type="text"]{width:100%;height:44px;padding:0;text-align:center;background:#12162d;color:var(--vs-bone);border:1px solid var(--vs-line);border-radius:3px;font:900 23px/1 var(--vs-display)}
+.offline-versus-entry .offline-lan-join.cp-tiles{flex:none;width:min(100%,var(--offline-code-width,208px));max-width:100%;margin-inline:auto}

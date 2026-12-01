@@ -2,6 +2,7 @@ import {NativeLan} from "./lan.mjs";
 import {coopConnectionMode} from "../common/coop-mode.mjs";
 import {gatewayOrigin,internetState,internetInvitation} from "../common/internet-coop.mjs";
 import {lanFrame} from "../common/lan-policy.mjs";
+import {coopAppearance,versusRoster} from "../common/coop-appearance.mjs";
 import {coopMaps,coopSeats,requireCoopUnlocks,coopDestination,coopLoadout} from "../common/coop-rules.mjs";
 import {emptyVoiceState,voiceState,voiceRoomActive,VOICE_ACTIONS,voiceAvailable,validVoiceVolume,DEFAULT_VOICE_VOLUME} from "../common/voice-state.mjs";
 const occupied=value=>["connecting","hosting","lobby","preparing","playing"].includes(value.phase);
@@ -42,7 +43,8 @@ export class NativeInternet {
       this.value={phase:action==="browse"?"idle":"connecting",members:[],linked:false,discovery:{status:action==="find"?"searching":"idle",rooms:0},
         ...(action==="browse"?{roomListing:{status:"loading",rooms:[]}}:{})};this.publish();
       this.input({type:action,gateway:this.gateway,identity:this.identity,
-        player:{name:String(profile.name).replace(/[\u0000-\u001f\u007f]/g,"").slice(0,24),maps:coopMaps(profile.maps)},
+        player:{name:String(profile.name).replace(/[\u0000-\u001f\u007f]/g,"").slice(0,24),maps:coopMaps(profile.maps),appearance:coopAppearance(profile.appearance),
+          ...(data.destination==="versus"?{roster:versusRoster(profile.league)}:{})},
         data:{species:data.species,connectionMode:mode,destination:data.destination??"",...(action==="join"?{invitation:data.invitation}:{})}});
     }finally{this.starting=false;if(this.value.phase!=="connecting"&&this.value.roomListing?.status!=="loading")this.finding=false;}
   }
@@ -52,6 +54,13 @@ export class NativeInternet {
     if(channel==="leave"){this.stop();return;}
     if(channel==="cancel-find"){this.cancelFind();return;}
     if(channel==="failed"){this.stop("Co-op preparation failed. Your save is preserved.",true);return;}
+    if(channel==="room-appearance"){
+      if(!["hosting","lobby"].includes(this.value.phase))return;
+      const profile=await this.profile();
+      if(epoch===this.epoch&&["hosting","lobby"].includes(this.value.phase))
+        this.input({type:"action",channel,data:coopAppearance(profile.appearance)});
+      return;
+    }
     if(channel==="room-return"){
       const profile=await this.profile();
       if(this.value.phase!=="playing"||data!==this.value.match?.party||profile.ticket?.party===data||

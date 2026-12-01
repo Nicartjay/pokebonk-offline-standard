@@ -129,6 +129,15 @@ export function validateState(state) {
     if (state.activeRun && state.activeRun.ticket.id !== state.suspended.ticket.id) fail("Suspended run identity mismatch.");
   }
   validateExpedition(state);
+  if(state.versusHistory!==undefined){
+    if(!Array.isArray(state.versusHistory)||state.versusHistory.length>60||state.versusHistory.some(row=>
+      !isObject(row)||typeof row.id!=="string"||!/^lan-[\w-]{1,80}$/.test(row.id)||
+      typeof row.room!=="string"||row.room.length>180||typeof row.foe!=="string"||row.foe.length>24||
+      typeof row.reason!=="string"||row.reason.length>40||!Number.isFinite(row.at)||
+      !Number.isFinite(row.time)||row.time<0||!Number.isInteger(row.species)||row.species<1||row.species>10000||
+      row.winner!==null&&(typeof row.winner!=="string"||!/^lan-[\w-]{1,80}$/.test(row.winner))))
+      fail("Invalid local friendly-match history.");
+  }
   if(state.expeditionTeams!=null){
     const book=state.expeditionTeams,id=value=>typeof value==="string"&&/^lan-[\w-]{1,80}$/.test(value);
     if(!isObject(book)||book.version!==1||!isObject(book.parties)||Object.keys(book.parties).length>100)

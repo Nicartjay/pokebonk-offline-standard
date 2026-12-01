@@ -136,6 +136,7 @@ public final class MainActivity extends Activity {
                 if(envelope==null)throw new Exception("Choose your starters first.");
                 JSONObject value=envelope.getJSONObject("state");
                 return new JSONObject().put("name",value.getJSONObject("profile").getString("name"))
+                    .put("appearance",CoopAppearance.view(value.getJSONObject("profile")))
                     .put("league",value.getJSONObject("profile").getJSONArray("league"))
                     .put("completedParties",CoopRules.completed(value))
                     .put("maps",CoopRules.maps(value.getJSONObject("profile").optJSONObject("biomes")))
@@ -747,7 +748,7 @@ public final class MainActivity extends Activity {
                 handler.post(()->{pendingLan.decrementAndGet();if(!isFinishing()&&!isDestroyed())lan.voiceVolume(volume);});
                 return;
             }
-            if(channel==null||!channel.matches("ctl|snap|prepared|failed|leave|refresh|cancel-find|room-ready|room-start|room-pick|room-chat|room-settings|room-seats|room-loadout|room-return")||text==null||text.length()>48000)return;
+            if(channel==null||!channel.matches("ctl|snap|prepared|failed|leave|refresh|cancel-find|room-ready|room-start|room-pick|room-chat|room-settings|room-seats|room-loadout|room-return|room-appearance")||text==null||text.length()>48000)return;
             if(pendingLan.incrementAndGet()>96){pendingLan.decrementAndGet();return;}
             handler.post(()->{pendingLan.decrementAndGet();if(!isFinishing()&&!isDestroyed())lan.fromGame(channel,text);});
         }

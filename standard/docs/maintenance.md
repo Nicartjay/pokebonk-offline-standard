@@ -44,10 +44,14 @@ An online update is a review request, not automatically trusted offline code.
    It verifies hashes/versioned requests and records a new pristine candidate in
    `upstream/standard-candidates/BUILD/`; it does not change accepted.json.
 5. Add/test a structural adapter under `standard/adapters/`. The current source
-   revision selects **0.10.36/mwxeoqzj** in `vendor/pokebonk-standard-0.10.36`,
-   pinned to `1e9733726a187b9f1fc5b58a7b4d5b638d965e30df789657978454dda4402a6f`.
-   This is a local source candidate, not a release-approved payload.
-   The service factory and checkpoint helpers moved out of the lifecycle module.
+   revision selects **0.10.50/mx3w6s4u** in
+   `vendor/pokebonk-standard-0.10.50-complete`, pinned to
+   `671f11d788f96d280873f91916d0300bf88e1570c1b3cdafb4fb702cfcafbd63`.
+   The owner approved stable 1.5.0 publication after testing the matching
+   build18 Mac ARM and Android apps. Final installer provenance must identify
+   the clean tagged commit; compare its payload with the tested build before
+   publication and admit that exact signed digest at the live co-op gateway.
+   In 0.10.36 the service factory and checkpoint helpers moved out of the lifecycle module.
    The adapter matches their actual imports/exports and substitutes the local
    backend in the service module. The original new trainer-card editor uses
    local preferences and the original purchase rule; public profile lookups
@@ -220,8 +224,8 @@ and incompatible references before packaging. All captured entries are
 preserved; incompatible entries are explicitly blocked from copying, never
 silently converted or used to unlock progression.
 
-The current capture is from online **0.10.31 / mwv6wzyo**, targeting the same
-**0.10.31 / mwv6wzyo** game snapshot: **1,104 builds across 138 Pokémon**.
+The current capture is from online **0.10.50 / mx3w6s4u**, targeting the same
+**0.10.50 / mx3w6s4u** game snapshot: **1,104 builds across 138 Pokémon**.
 Refreshing the snapshot is a maintainer step in each upstream update; it is not
 an automatic background download, publication, or permission to contact
 official accounts.
@@ -275,11 +279,19 @@ website's account-based market, offline-delivery mailbox or competitive prizes.
 
 The native `room-return` command requires a matching durable finished-run
 record. A room resets only after all remaining trainers finish; a replay or
-room-code lookup must not mint a new ticket. Protocol-3 service **source**
-supports Expedition settings, equipment summaries and the completion barrier,
-but it has **not** been deployed. New Internet acceptance/admission requires
-separate authorization after tests; no TURN/signing/admin credentials were
-read, changed or transferred for this adaptation.
+room-code lookup must not mint a new ticket. Protocol-3 supports Expedition
+settings, equipment summaries and the completion barrier. Admitting a new
+game digest to live Internet matchmaking is separate from local verification
+and requires authorization; no TURN, signing or admin credentials are needed
+for the LAN check.
+
+For the Expedition team regression, prepare the candidate payload and run
+`node standard/scripts/check-lan.mjs --expedition` on a private network. Two
+isolated headless players host from the team screen, join by code, ready up,
+start Safari, exchange engine snapshots, and save and return to the same room.
+The first trainer can return while the other is still playing; the lobby
+only unlocks when both have saved. This checks LAN, not the production Internet
+gateway, TURN traffic or physical devices.
 
 Screenshots in `evidence/expedition-coop-1.3.0/` are isolated sample-save source
 previews, not real connected matches or physical-device acceptance. New

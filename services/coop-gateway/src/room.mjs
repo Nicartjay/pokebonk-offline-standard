@@ -13,7 +13,7 @@ export class CoopRoom {
     if(room.phase!=="playing"||!room.members.every(peer=>peer.returned||peer.departed))return;
     room.lastParty=room.match.party;delete room.match;room.phase="lobby";room.prepared=[];
     room.members=room.members.filter(peer=>!peer.departed);
-    for(const peer of room.members){delete peer.returned;peer.ready=peer.id===room.host;}
+    for(const peer of room.members){delete peer.returned;peer.ready=room.settings.tier!==8&&peer.id===room.host;}
     const kept=new Set(room.members.map(peer=>peer.id));
     for(const key of Object.keys(room.links))if(key.split("|").some(id=>!kept.has(id)))delete room.links[key];
     for(const key of Object.keys(room.peerRounds??{}))if(key.split("|").some(id=>!kept.has(id)))delete room.peerRounds[key];
@@ -31,12 +31,12 @@ export class CoopRoom {
   socketFor(id){return this.sockets().filter(socket=>socket.deserializeAttachment()?.member===id)
     .sort((a,b)=>(b.deserializeAttachment()?.epoch??0)-(a.deserializeAttachment()?.epoch??0))[0];}
   snapshot(room){
-    const members=room.members.map(({id,name,species,slot,ready,pending,departed,maps,loadout,returned})=>({id,name,species,slot,ready,pending,...(loadout!==undefined?{loadout}:{}),...(returned?{returned:true}:{}),
+    const members=room.members.map(({id,name,species,slot,ready,pending,departed,maps,appearance,roster,loadout,returned})=>({id,name,species,slot,ready,pending,...(appearance!==undefined?{appearance}:{}),...(roster!==undefined?{roster}:{}),...(loadout!==undefined?{loadout}:{}),...(returned?{returned:true}:{}),
       ...(room.protocolVersion>=3?{maps}:{}),
       ...(room.protocolVersion>=3?{departed:departed===true}:{}),
       connected:Boolean(this.socketFor(id))}));
     const active=members.filter(member=>!member.departed);
-    return {type:"room",code:room.code,phase:room.phase,buildId:room.buildId,connectionMode:room.connectionMode,voiceProtocol:1,
+    return {type:"room",code:room.code,phase:room.phase,buildId:room.buildId,connectionMode:room.connectionMode,voiceProtocol:1,appearanceProtocol:1,
       host:room.host,members,chat:room.chat,links:room.links,expiresAt:room.expiresAt,
       linked:active.length>=(room.phase==="playing"?1:2)&&active.every(a=>!a.pending&&a.connected&&active.every(b=>a.id===b.id||linked(room,a.id,b.id))),
       ...(room.match?{match:room.match}:{}),
@@ -90,9 +90,9 @@ export class CoopRoom {
       const token=randomToken(),joinSecret=randomToken(),host="lan-"+randomToken(16);
       room={code:value.code,generation:value.generation,buildId:value.buildId,connectionMode:mode,rules:MATCH_RULES,protocolVersion:coopProtocol(value.protocolVersion),
         host,phase:"lobby",discoverable:value.discoverable===true,expiresAt:Date.now()+POLICY.roomLifetimeMs,
-        settings:coopDestination(value.destination??""),capacity:4,rulesAt:Date.now(),
+        settings:coopDestination(value.destination??""),capacity:value.destination==="versus"?2:4,rulesAt:Date.now(),
         joinHash:await hash(joinSecret),signalBytes:0,links:{},peerRounds:{},prepared:[],chat:[],
-        members:[{id:host,...player,slot:0,tokenHash:await hash(token),ready:true,pending:false,
+        members:[{id:host,...player,slot:0,tokenHash:await hash(token),ready:value.destination!=="versus",pending:false,
           deadline:Date.now()+POLICY.reservationLifetimeMs}]};
       await this.persist(room);
       return json({code:room.code,joinSecret,member:host,sessionToken:token,connectionMode:mode,expiresAt:room.expiresAt});
@@ -111,6 +111,7 @@ export class CoopRoom {
     }
     if(route==="/join"||route==="/reserve"){
       const value=await body(request),player=profile(value);
+      requireValue((room.settings?.tier===8)===(value.destination==="versus"),409,"open_matching_game_mode");
       requireValue(room.phase==="lobby"&&room.members.length<(room.capacity??POLICY.maxPlayers),409,"room_full_or_started");
       requireValue(value.buildId===room.buildId&&internetMode(value.connectionMode)===room.connectionMode&&
         coopProtocol(value.protocolVersion)===(room.protocolVersion??1),409,"matching_build_and_mode_required");
@@ -263,13 +264,16 @@ export class CoopRoom {
         member.returned=true;
         this.completeRound(room);
       }else if(message.type==="ready"&&room.phase==="lobby"){
-        requireValue(!member.pending&&typeof message.ready==="boolean",400,"invalid_ready");member.ready=member.id===room.host||message.ready;
+        requireValue(!member.pending&&typeof message.ready==="boolean",400,"invalid_ready");member.ready=room.settings.tier!==8&&member.id===room.host||message.ready;
       }else if(message.type==="loadout"&&room.phase==="lobby"){
         requireValue(room.protocolVersion>=3&&!member.pending,409,"invalid_loadout");
         const next=coopLoadout(message.value);
         if(JSON.stringify(member.loadout)!==JSON.stringify(next)){
           member.loadout=next;member.ready=member.id===room.host;
         }
+      }else if(message.type==="appearance"&&room.phase==="lobby"){
+        requireValue(room.protocolVersion>=3&&!member.pending,409,"invalid_appearance");
+        member.appearance=profile({name:member.name,species:member.species,appearance:message.value}).appearance;
       }else if(message.type==="pick"&&room.phase==="lobby"){
         member.species=profile({name:member.name,species:message.species}).species;member.ready=member.id===room.host;
       }else if(message.type==="chat"&&room.phase==="lobby"){
@@ -283,6 +287,7 @@ export class CoopRoom {
             room.rulesAt=Date.now();
             for(const peer of room.members)peer.ready=peer.id===room.host;
           }else{
+            requireValue(room.settings.tier!==8||message.value?.capacity===2,400,"two_versus_seats_required");
             const next=coopSeats(message.value,room.members.length),previous={discoverable:room.discoverable,capacity:room.capacity??4};
             room.discoverable=next.discoverable;room.capacity=next.capacity;
             // Persist the room gate first. A stale directory entry can never
@@ -298,6 +303,7 @@ export class CoopRoom {
         const snapshot=this.snapshot(room);
         requireValue(room.phase==="lobby"&&member.id===room.host&&snapshot.linked&&room.members.every(peer=>peer.ready),409,"players_not_ready");
         requireValue(room.settings.tier!==4||room.members.every(peer=>peer.loadout?.worn.length),409,"expedition_gear_required");
+        requireValue(room.settings.tier!==8||room.members.length===2&&room.members.every(peer=>peer.roster?.length),409,"two_versus_trainers_required");
         room.phase="preparing";room.prepared=[];room.prepareDeadline=Date.now()+30000;
         delete room.lastParty;
         room.match={party:"lan-net-"+randomToken(16),seed:crypto.getRandomValues(new Uint32Array(1))[0],

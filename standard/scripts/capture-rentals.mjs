@@ -16,10 +16,16 @@ const targetRoot=targetAt<0?JSON.parse(await readFile("standard/accepted.json","
 if(!targetRoot||args.some((arg,index)=>arg!=="--capture-only"&&arg!=="--target-snapshot"&&!(targetAt>=0&&index===targetAt+1)))
   throw Error("Usage: capture-rentals.mjs [--target-snapshot DIRECTORY] [--capture-only]");
 const target=await readSnapshotManifest(targetRoot);
-const targetEntry=target.files.find(file=>/^assets\/assets-[\w-]+\.js$/.test(file.name));
+let targetEntry=target.files.find(file=>/^assets\/assets-[\w-]+\.js$/.test(file.name));
 if(!targetEntry)throw Error("No reviewed target rental catalog.");
-const targetBytes=await readFile(path.join(targetRoot,"game",targetEntry.name));
+let targetBytes=await readFile(path.join(targetRoot,"game",targetEntry.name));
 if(targetBytes.length!==targetEntry.bytes||sha(targetBytes)!==targetEntry.sha256)throw Error("Target catalog integrity mismatch.");
+if(!targetBytes.toString().includes("kit:")){
+  targetEntry=target.files.find(file=>/^assets\/math-[\w-]+\.js$/.test(file.name));
+  if(!targetEntry)throw Error("No relocated playable rental catalog.");
+  targetBytes=await readFile(path.join(targetRoot,"game",targetEntry.name));
+  if(targetBytes.length!==targetEntry.bytes||sha(targetBytes)!==targetEntry.sha256)throw Error("Relocated catalog integrity mismatch.");
+}
 const targetSpecies=playableRentalSpecies(targetBytes.toString()),seen=new Map();
 const read=async url=>{
   const response=await requestUpstream(url,{maxBytes:4*1024*1024,timeoutMs:20000});
@@ -27,19 +33,28 @@ const read=async url=>{
   return response;
 };
 const source=await discoverUpstream(read);
-let sourceCatalog;
+let sourceCatalog,sourceMath;
 for(const [url,code]of seen){
   if(!url.endsWith(".js"))continue;
   for(const declaration of nodesOf(ast(code),"ImportDeclaration")){
     const name=literal(declaration.source);
     if(typeof name==="string"&&/^\.\/assets-[\w-]+\.js$/.test(name))
       sourceCatalog=new URL(name,url).href;
+    if(typeof name==="string"&&/^\.\/math-[\w-]+\.js$/.test(name))
+      sourceMath=new URL(name,url).href;
   }
 }
 if(!sourceCatalog)throw Error("Unsupported live rental-catalog import.");
 const sourceResponse=await read(sourceCatalog);
 if(!sourceResponse.ok)throw Error("Could not read live rental catalog.");
-const sourceCode=await sourceResponse.text(),sourceSpecies=playableRentalSpecies(sourceCode);
+let sourceCode=await sourceResponse.text();
+if(!sourceCode.includes("kit:")){
+  if(!sourceMath)throw Error("Review the relocated live playable catalog.");
+  const relocated=await read(sourceMath);
+  if(!relocated.ok)throw Error("Could not read the relocated live rental catalog.");
+  sourceCode=await relocated.text();
+}
+const sourceSpecies=playableRentalSpecies(sourceCode);
 const species=[...new Set([...targetSpecies,...sourceSpecies])].sort((a,b)=>a-b);
 const startedAt=new Date().toISOString(),stamp=startedAt.replace(/[:.]/g,"-");
 const parent=path.resolve("upstream/rental-snapshots",source.build),staging=path.join(parent,stamp+".partial"),destination=path.join(parent,stamp);

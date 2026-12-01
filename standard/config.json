@@ -1,8 +1,8 @@
 {
   "applicationId": "dev.nicartjay.pokebonk.offline.standard",
   "productName": "PokéBonk Offline",
-  "version": "1.4.0",
-  "androidVersionCode": 16,
+  "version": "1.5.0",
+  "androidVersionCode": 18,
   "edition": "standard",
   "cloudSaves": {
     "enabled": true,
@@ -17,11 +17,11 @@
   "channelUrl": "https://github.com/Nicartjay/pokebonk-offline-standard/releases/download/standard-channel/standard-update.json",
   "saveSchema": 1,
   "upstream": {
-    "version": "0.10.36",
-    "build": "mwxeoqzj"
+    "version": "0.10.50",
+    "build": "mx3w6s4u"
   },
   "compatibleRunBuilds": [
-    "mwxeoqzj"
+    "mx3w6s4u"
   ],
   "updateKeyId": "standard-release-p256-v1",
   "updatePublicKey": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEEUGDnhY1GoOGyd3fhLkESkn0swtx\nLSckD5KMvNLloznD0y7x57/YVCLcITcAICpptcsfYTdzyiFkY3TKzgbMmw==\n-----END PUBLIC KEY-----\n",

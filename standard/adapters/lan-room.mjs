@@ -95,6 +95,11 @@ export function patchLanRoom(source) {
     .filter(node => node?.type === "ArrowFunctionExpression");
   const callsMethod = (node, name) => nodesOf(node, "CallExpression", call =>
     maybeName(call.callee.property) === name).length > 0;
+  const trainerTitle=one(nodesOf(owner,"CallExpression",node=>literal(node.arguments[0])==="small"&&
+    hasClass(node,"cp-title")),"original co-op trainer title");
+  const titleValue=trainerTitle.arguments.at(-1);
+  replace({start:trainerTitle.arguments[1].end-1,end:trainerTitle.arguments[1].end-1},
+    `,title:${source.slice(titleValue.start,titleValue.end)}`);
   // Back/Esc and the explicit Leave control share confirmation. Preserve the
   // upstream leave/cleanup routine, and keep Lab's non-leaving navigation intact.
   const leaveRoutine=one(nodesOf(owner,"VariableDeclarator",node=>

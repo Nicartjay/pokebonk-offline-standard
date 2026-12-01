@@ -1,6 +1,7 @@
 // Local-only replacement for the published game's HTTP backend.
 // No official account, API, leaderboard, or multiplayer service is contacted.
 import {validateState} from "../common/state.mjs";
+import {coopAppearance,sameCoopAppearance} from "../common/coop-appearance.mjs";
 import {coopMaps,coopGameConfig,coopConfig,resolveCoopConfig,coopRuleTime} from "../common/coop-rules.mjs";
 import {isEventMode, localEvents} from "./modes.js";
 import {addRecord, ensureRecords, personalRecords} from "./records.js";
@@ -8,6 +9,7 @@ import {EVENT_POLICY, applyEventProgress, claimTrack, claimMission} from "./even
 import {expeditionState, expeditionActions, beginExpedition, settleExpedition,cancelExpeditionPreparation} from "./expedition.js";
 import {beginTeamLedger,teamLedger,noteTeamPacket,applyTeamReturn,applyWaitingReturns} from "./expedition-ledger.js";
 import {RentalLibrary} from "./rentals.js";
+import {versusRequest,nativeVersusSession} from "./versus.js";
 import {SEASONAL_MAIL_POLICY,ensureSeasonalMail,seasonalMailbox,readSeasonalMail,claimSeasonalGift,
   seasonalRunMarker,recordSeasonalParticipation} from "../common/seasonal-mail.mjs";
 const STATE_KEY = "dev.nicartjay.pokebonk.offline.standard.state.v1";
@@ -19,7 +21,7 @@ const jsonCopy = value => JSON.parse(JSON.stringify(value));
 const randomId = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 
 export class OfflineBackend {
-  constructor({ data, rules, config, cosmetics, modes, expedition, storage, transport, now, rentals,
+  constructor({ data, rules, config, cosmetics, modes, expedition, storage, transport, now, rentals,versusRules,
     seasonalPolicy = SEASONAL_MAIL_POLICY } = {}) {
     this.kind = "local";
     this.clockSkew = 0;
@@ -29,6 +31,7 @@ export class OfflineBackend {
     this.cosmetics = cosmetics;
     this.modes = modes ?? {};
     this.expedition = expedition;
+    this.versusRules=versusRules;
     this.rentals = rentals ?? new RentalLibrary();
     this.seasonalPolicy = seasonalPolicy;
     this.storage = storage ?? globalThis.localStorage;
@@ -164,6 +167,7 @@ export class OfflineBackend {
     });
   }
   async loadProfile() { await this.init(); await this.queue.catch(() => {}); return this.profile(); }
+  versus(account,route,verb,data){return versusRequest(this,account,route,verb,data);}
   claimFirstGuide() {
     return this.change(() => {
       if (this.state.onboarding?.trainerGuide === 1) return false;
@@ -172,7 +176,9 @@ export class OfflineBackend {
     });
   }
   async savePrefs(account, profile) {
-    return this.change(saved => {
+    let changed=false;
+    const result=await this.change(saved => {
+      const before=coopAppearance(saved);
       for (const key of PREFS) if (profile[key] !== undefined) saved[key] = copy(profile[key]);
       if (typeof this.rules.buyCard === "function") {
         // The reviewed upstream normalizer bounds card keys and look slots.
@@ -185,8 +191,18 @@ export class OfflineBackend {
       }
       saved.settings.showLadder = false;
       saved.settings.teamChat = false;
+      changed=!sameCoopAppearance(before,saved);
       return this.profile();
     });
+    if(changed){
+      // The narrow native operation re-reads the committed public selection;
+      // it does not accept renderer-provided cosmetic fields or save paths.
+      try{
+        const room=globalThis.PokeBonkLocalCoop;
+        if(["hosting","lobby"].includes(room?.state()?.phase))room.send("room-appearance");
+      }catch{/* Cosmetic sync must never turn a successful save into a failure. */}
+    }
+    return result;
   }
   async chooseStarter(account, id) {
     return this.change(profile => {
@@ -269,6 +285,23 @@ export class OfflineBackend {
     });
   }
   async startRun(account, config) {
+    if(config.mode==="versus"){
+      const match=nativeVersusSession(),session=globalThis.PokeBonkLocalCoop?.state();
+      if(!match||match.id!==config.versus||session?.match?.party!==match.id||session.phase!=="playing")
+        throw Error("No native friendly match is prepared.");
+      const view=await match.request("view");
+      if(!["load","play"].includes(view.phase)||view.me.pick!==config.species||view.biome!==config.biome||
+        config.tier!==0||config.boosts?.length)throw Error("Complete the current Versus draft first.");
+      const result=await this.change(profile=>{
+        const ticket=this.state.activeRun?.ticket;
+        if(ticket?.party!==match.id||ticket.config.mode!=="versus"||ticket.lan?.launched||
+          !profile.league.includes(config.species))throw Error("No matching durable Versus ticket.");
+        ticket.config={species:config.species,mode:"versus",biome:view.biome,tier:0};
+        ticket.lan.launched=true;ticket.ranked=false;ticket.versus=view;
+        return copy(ticket);
+      });
+      await match.request("loaded");return result;
+    }
     return this.change(profile => {
       const session = globalThis.PokeBonkLocalCoop?.state();
       if (config.party) {
@@ -346,7 +379,7 @@ export class OfflineBackend {
       const mine = session.members.find(member => member.id === session.me);
       if (!mine || !profile.league.includes(mine.species)) throw new Error("Choose an owned Pokémon.");
       const runConfig=resolveCoopConfig(session.match,this.modes.dailyMutation);
-      if(!["mutation","bossrush","expedition"].includes(runConfig.mode)&&(coopMaps(profile.biomes)[runConfig.biome]??-1)<runConfig.tier)
+      if(!["mutation","bossrush","expedition","versus"].includes(runConfig.mode)&&(coopMaps(profile.biomes)[runConfig.biome]??-1)<runConfig.tier)
         throw Error("This co-op map or difficulty has not been earned on this device.");
       const ticket = {
         id: `offline-${randomId()}`, seed: session.match.seed, party: session.match.party,
@@ -391,7 +424,9 @@ export class OfflineBackend {
     });
   }
   async finishRun(account, ticket, result) {
-    const room=globalThis.PokeBonkNativeApp?.coopRoom;
+    if(ticket.config?.mode==="versus")return this.finishVersusRun(ticket,result);
+    const app=globalThis.PokeBonkNativeApp;
+    const room=app?.run?.coop?.room??app?.coopRoom;
     if(ticket.config?.mode==="expedition"&&ticket.lan)await room?.expeditionIO?.flush();
     let newlySettled=false;
     const settled=await this.change(profile => {
@@ -474,6 +509,58 @@ export class OfflineBackend {
     if(newlySettled&&ticket.config?.mode==="expedition"&&ticket.lan)room?.expeditionIO?.settled();
     else if(newlySettled&&ticket.lan)globalThis.PokeBonkLocalCoop?.send?.("room-return",ticket.party);
     return settled;
+  }
+  async finishVersusRun(ticket,result) {
+    await this.init();await this.queue.catch(()=>{});
+    if(this.state.finished[ticket.id])return {...copy(this.state.finished[ticket.id]),profile:this.profile()};
+    const match=nativeVersusSession();
+    if(!match||match.id!==ticket.party||result.vs?.match!==ticket.party)
+      throw Error("The friendly result does not match this native ticket.");
+    let view;
+    const deadline=Date.now()+8000;
+    do{
+      view=await match.request("view");
+      if(["done","void","cancelled"].includes(view.phase))break;
+      await new Promise(resolve=>setTimeout(resolve,150));
+    }while(Date.now()<deadline);
+    if(!view?.result)throw Error("The friendly result is still pending. Your run ticket is preserved.");
+    let settled=false;
+    const saved=await this.change(()=>{
+      if(this.state.finished[ticket.id])return {...copy(this.state.finished[ticket.id]),profile:this.profile()};
+      const active=this.state.activeRun?.ticket;
+      if(active?.id!==ticket.id||!active.lan?.launched||active.config.species!==result.species||
+        active.config.biome!==result.biome)throw Error("The friendly result differs from its saved run.");
+      const winner=view.result.winner==="me"?match.me:view.result.winner==="foe"?match.foe:null;
+      const record={...jsonCopy(result),id:ticket.id,date:this.now(),ranked:false,
+        victory:winner===match.me,vs:{...result.vs,match:match.id,queue:"friendly",reason:view.result.reason}};
+      const summary={id:match.id,at:this.now(),room:[match.me,match.foe].sort().join("|"),
+        winner,foe:match.peer(match.me).name,biome:result.biome,species:result.species,
+        reason:view.result.reason,time:result.time};
+      if(view.startAt)this.state.versusHistory=[summary,...(this.state.versusHistory??[]).filter(row=>row.id!==match.id)].slice(0,60);
+      // Do not retain the exchanged League rosters or live peer snapshots in
+      // finished saves/cloud backups. The original results UI reads its live
+      // match view; idempotent settlement only needs this compact receipt.
+      const info={record,vs:{id:view.id,phase:view.phase,queue:"friendly",
+        result:{winner:view.result.winner,reason:view.result.reason,time:view.result.time}},
+        stardust:0,runDust:0,bonk:0,joined:[],forms:[],tasks:[],events:[],local:true,ranked:false};
+      this.state.finished[ticket.id]=copy(info);
+      for(const id of Object.keys(this.state.finished).slice(0,-100))delete this.state.finished[id];
+      this.state.activeRun=null;this.state.suspended=null;settled=true;
+      return {...info,profile:this.profile()};
+    });
+    if(settled)globalThis.PokeBonkLocalCoop?.send("room-return",ticket.party);
+    return saved;
+  }
+  async cancelVersusDraft(party) {
+    let finished=false;
+    await this.change(()=>{
+      const ticket=this.state.activeRun?.ticket;
+      if(ticket?.party!==party||ticket.config.mode!=="versus"||ticket.lan?.launched)return;
+      this.state.finished[ticket.id]={record:{id:ticket.id,mode:"versus",date:this.now(),
+        vs:{match:party,queue:"friendly",reason:"cancelled"}},local:true,ranked:false,stardust:0};
+      this.state.activeRun=null;this.state.suspended=null;finished=true;
+    });
+    if(finished)globalThis.PokeBonkLocalCoop?.send("room-return",party);
   }
   checkpoint(account, ticket, result) {
     if (ticket && result && this.state?.activeRun?.ticket.id === ticket.id &&

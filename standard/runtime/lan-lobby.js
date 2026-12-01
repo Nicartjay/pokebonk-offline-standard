@@ -1,6 +1,7 @@
 // Shape adapter for the REAL upstream lobby view. No network API lives here.
 // The native coordinator remains authoritative about capacity, picks and start.
 import {coopSettings,coopSeats,coopMaps} from "../common/coop-rules.mjs";
+import {projectCoopMember} from "./appearance.js";
 export class LanLobby {
   constructor(source, transmit) {
     this.transmit = transmit; this.ev = {}; this.chat = []; this.update(source, false);
@@ -30,7 +31,7 @@ export class LanLobby {
     this.room = {code: this.code, ...settings, pub: seats.discoverable?2:0, want: seats.capacity,
       rulesAt:source.rulesAt,
       state: source.phase === "playing" ? "playing" : "lobby",
-      members: (source.members ?? []).map(member => ({...member,
+      members: (source.members ?? []).map(member => ({...projectCoopMember(member),
         host: member.slot === 0, guest: false, maps: coopMaps(member.maps)}))};
     this.mine = this.room.members.find(member => member.id === this.me);
     const incoming = source.chat ?? [];

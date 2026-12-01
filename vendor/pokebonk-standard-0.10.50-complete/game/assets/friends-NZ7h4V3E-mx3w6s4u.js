@@ -1,0 +1,1 @@
+export{ot as showFriends}from"./menus-CaofkM4m-mx3w6s4u.js";

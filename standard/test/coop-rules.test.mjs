@@ -9,7 +9,9 @@ test("original room modes resolve while Expedition accepts only its own two dest
     assert.equal(value.mode,mode);assert.equal(coopModeUnavailable(tier),null);
     assert.equal(value.biome,tier===7?"newisland":"forest");
   }
-  for(const tier of [4,8,-1,1.5,"0"])assert.throws(()=>coopSettings({biome:"forest",tier}));
+  for(const tier of [4,9,-1,1.5,"0"])assert.throws(()=>coopSettings({biome:"forest",tier}));
+  assert.deepEqual(coopDestination("versus"),{biome:"forest",tier:8});
+  assert.notEqual(coopModeUnavailable(8),null,"Versus is entered separately, not as a co-op mode.");
   assert.deepEqual(coopSettings({biome:"newisland",tier:6}),{biome:"forest",tier:6});
   assert.throws(()=>coopSettings({biome:"https://example.invalid",tier:7}));
   for(const biome of ["wilds","safari"]){

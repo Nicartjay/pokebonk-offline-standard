@@ -7,6 +7,7 @@ import {LanDiscovery} from './lan-discovery.mjs';
 import {requireLanConnectionMode,lanRoomCode,roomListing} from '../common/coop-mode.mjs';
 import {COOP_RECONNECT_MS,retryDelay} from '../common/coop-recovery.mjs';
 import {coopMaps,coopSeats,requireCoopUnlocks,coopLoadout,coopDestination,coopRoomMatches} from '../common/coop-rules.mjs';
+import {coopAppearance,versusRoster} from '../common/coop-appearance.mjs';
 export function lanInterfaces(){
   return Object.entries(os.networkInterfaces()).flatMap(([label,list])=>/^(utun|tun|tap|wg|tailscale|docker|veth|br-)/i.test(label)?[]:(list??[])
     .filter(i=>i.family==='IPv4'&&!i.internal&&privateIPv4(i.address)).map(i=>({label,address:i.address,netmask:i.netmask})));
@@ -59,12 +60,13 @@ export class NativeLan {
           .map(room=>({code:lanRoomCode(room.id),name:room.name,players:room.count,capacity:room.capacity??4,settings:room.settings,rulesAt:room.rulesAt}));
         this.listing=roomListing({status:rooms.length?"ready":"empty",rooms});this.publish();return;
       }
-      const candidates=code?result.rooms.filter(room=>lanRoomCode(room.id)===code):result.rooms;
+      const candidates=(code?result.rooms.filter(room=>lanRoomCode(room.id)===code):result.rooms)
+        .filter(room=>data.destination==="versus"?room.settings?.tier===8:room.settings?.tier!==8);
       if(code&&candidates.length!==1)throw Error(candidates.length?"More than one host has that code. Ask them to create a new room.":"No compatible LAN room has that code. Check the host and Wi-Fi.");
       if(!result.rooms.length){this.findState={status:"empty",rooms:0};this.publish();return;}
       this.findState={status:"joining",rooms:result.rooms.length};this.publish();
       if(kind==="code")this.value={phase:"idle",members:[],linked:false};
-      try{await this.command("join",{species:data.species,invitation:candidates[0].invitation});}
+      try{await this.command("join",{species:data.species,invitation:candidates[0].invitation,destination:data.destination??""});}
       catch(error){this.stop(error.message,true);}
     }catch(error){
       if(serial!==this.findSerial)return;
@@ -103,7 +105,8 @@ export class NativeLan {
       const profile=await this.profile();if(requestedEpoch!==this.epoch)return;
       if(profile.unfinished)throw Error('Finish or explicitly end your preserved run before joining LAN co-op.');
       if(!Number.isInteger(data.species)||!profile.league.includes(data.species))throw Error('Choose an owned Pokémon.');
-      const member={id:'lan-'+randomUUID(),name:String(profile.name).replace(/[\u0000-\u001f\u007f]/g,'').slice(0,24),species:data.species,maps:coopMaps(profile.maps)};
+      const member={id:'lan-'+randomUUID(),name:String(profile.name).replace(/[\u0000-\u001f\u007f]/g,'').slice(0,24),species:data.species,maps:coopMaps(profile.maps),appearance:coopAppearance(profile.appearance),
+        ...(data.destination==="versus"?{roster:versusRoster(profile.league)}:{})};
       const settings=coopDestination(data.destination??"");
       const invite=action==='join'?invitation(data.invitation):null;
       const selected=action==='host'?this.interfaces().find(i=>i.address===data.address):null;
@@ -158,6 +161,13 @@ export class NativeLan {
     if(channel==='cancel-find'){this.cancelFind();return;}
     if(channel==='refresh'){this.publish();return;}
     if(channel==='leave'){this.stop();return;}
+    if(channel==="room-appearance"){
+      if(!["hosting","lobby"].includes(this.value.phase))return;
+      const epoch=this.epoch,profile=await this.profile();
+      if(epoch===this.epoch&&["hosting","lobby"].includes(this.value.phase))
+        this.input({type:"action",action:"appearance",data:coopAppearance(profile.appearance)});
+      return;
+    }
     if(channel==="room-return"){
       const profile=await this.profile();
       if(this.value.phase!=="playing"||data!==this.value.match?.party||profile.ticket?.party===data||

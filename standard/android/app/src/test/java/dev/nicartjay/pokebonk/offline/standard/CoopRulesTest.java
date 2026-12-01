@@ -25,6 +25,28 @@ public final class CoopRulesTest {
         assertFalse(CoopRules.loadout(summary).toString().contains("private"));
         assertThrows(Exception.class,()->CoopRules.loadout(summary.put("bag",13)));
     }
+    @Test public void versusHasItsOwnDestinationAndPublicPlayableRoster() throws Exception {
+        JSONObject versus=CoopRules.destination("versus");
+        assertEquals(8,versus.getInt("tier"));assertTrue(CoopRules.matches(versus,"versus"));
+        assertFalse(CoopRules.matches(versus,""));assertFalse(CoopRules.matches(CoopRules.destination(""),"versus"));
+        assertTrue(CoopRules.game(new JSONObject().put("mode","versus").put("biome","forest").put("tier",0)));
+        assertEquals("[4,7,155]",CoopAppearance.roster(new JSONArray().put(155).put(4).put(7).put(4)).toString());
+        assertThrows(Exception.class,()->CoopAppearance.roster(new JSONArray().put("private")));
+    }
+    @Test public void friendlyTicketsAndCompletedReceiptsRemainCompatibleWithNativeSaving() throws Exception {
+        JSONObject rules=new JSONObject().put("species",4).put("mode","versus").put("biome","forest").put("tier",0);
+        JSONObject ticket=new JSONObject().put("id","offline-friendly-test").put("seed",123).put("party","lan-friendly")
+            .put("coopRulesAt",1796083200000L).put("config",rules)
+            .put("lan",new JSONObject().put("version",2).put("party","lan-friendly").put("me","lan-host")
+                .put("size",2).put("launched",true));
+        NativeSaveStore.ticket(ticket);
+        JSONObject state=new JSONObject().put("finished",new JSONObject().put("offline-friendly-test",
+            new JSONObject().put("record",new JSONObject().put("mode","versus")
+                .put("vs",new JSONObject().put("match","lan-friendly").put("queue","friendly")))));
+        assertEquals("[\"lan-friendly\"]",CoopRules.completed(state).toString());
+        rules.put("mode","unknown-future-mode");
+        assertThrows(Exception.class,()->NativeSaveStore.ticket(ticket));
+    }
     @Test public void hostOnlyControlsAndCapacityCannotEvictMembers() throws Exception {
         JSONObject state=new JSONObject().put("role","host").put("members",new JSONArray().put(new JSONObject()).put(new JSONObject()).put(new JSONObject()));
         assertThrows(Exception.class,()->CoopRules.action("room-seats",new JSONObject().put("discoverable",false).put("capacity",2),state));

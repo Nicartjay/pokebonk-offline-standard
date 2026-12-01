@@ -75,7 +75,13 @@ export function collectCatalogImageReferences(files){
   const cosmetics=single(modules.filter(({name,source})=>/^assets\/cosmetics-/.test(name)&&source.includes("grandFrame")),"cosmetic catalogs");
   const expedition=single(modules.filter(({source})=>source.includes("ui/exp/refuge/")&&source.includes("levels")),"Expedition catalogs");
   const dependencies=new Map([["./"+path.posix.basename(assets.name),assets.source]]);
-  const game=configContext(assets.source).values;
+  // 0.10.50 relocates the selected-look catalogs to math, which depends only
+  // on the reviewed assets data and locale module for this evaluation.
+  const math=modules.find(({name,source})=>/^assets\/math-/.test(name)&&source.includes("look:")&&source.includes("shiny"));
+  let mathValues={};
+  if(math){mathValues=configContext(math.source,dependencies).values;dependencies.set("./"+path.posix.basename(math.name),math.source);}
+  const game={...configContext(assets.source).values,
+    ...Object.fromEntries(Object.entries(mathValues).map(([key,value])=>["math:"+key,value]))};
   const looks=configContext(cosmetics.source,dependencies).values;
   const exp=configContext(expedition.source,dependencies).values;
   const required=new Map(),optional=new Map(),families=new Map();

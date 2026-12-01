@@ -1,13 +1,14 @@
-# PokéBonk Offline 1.4.0
+# PokéBonk Offline 1.5.0
 
-Bundled game: **PokéBonk 0.10.36 / mwxeoqzj**.
+Bundled game: **PokéBonk 0.10.50 / mx3w6s4u**.
 
-- **Updated game:** critical captures, Meowth Shop's **Buy all**, and a touch-button transparency setting.
-- **Local Trainer Card:** customize your nameplate, Showcase and partner, and display your **[OFF]** tag. Available original mood art is bundled; if an optional portrait was not supplied, the card uses the regular portrait without retrying a nonexistent file.
-- **Seasonal Mailbox:** claim the original Season 1 and 2 titles and Season 3 frame collection, without online participation or ranks.
-- **Direct co-op voice:** optional mute, push-to-talk and open mic with separate microphone volume. Audio never uses TURN. Enabling voice ducks background music to 10%, SFX to 50%, and cries to 40% of their chosen levels.
-- **Android co-op layout:** two columns on phones where space permits, with the roomier layout retained on tablets.
-- **Offline Rentals:** refreshed 1,104 public builds for 138 Pokémon. Browsing and copying plans do not require the website or grant items or currency.
+- **Updated game:** current gameplay, balance and performance fixes, including co-op captures, starting-move selection, Bill’s Machine and Versus clock behavior.
+- **Updated homepage:** the original animated **Versus** button beside Co-op, with **Survival** available in Modes and corrected tablet button spacing.
+- **Friendly Versus:** native peer rooms using the original bans, blind picks, Tactics, map reveal, invasions, two lives, match clock and results. No public ladder, PL, ranked prizes or official account services.
+- **Clearer connection controls:** compact Versus panels, full-width Internet selectors, centered room codes and side-by-side Join/Pick Rooms.
+- **Co-op identity:** see friends’ equipped avatars, frames, titles, Pokémon appearances and [OFF] tags.
+- **Expedition teams:** corrected native room actions, loadout synchronization, saved results and return to the same room.
+- **Offline Rentals:** refreshed all 1,104 public builds for 138 Pokémon, retaining starting-move choices and marking unavailable build options.
 
 **Before updating:** finish suspended runs in the version that started them and export a JSON backup. Use matching app builds on all co-op devices.
 

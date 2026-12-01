@@ -37,6 +37,7 @@ export function validateRentalSnapshot(value) {
         plan.arch!==undefined&&!keys(plan.arch)||
         plan.relics!==undefined&&!keys(plan.relics)||
         plan.note!==undefined&&!text(plan.note,1000)||
+        plan.start!==undefined&&(!Number.isSafeInteger(plan.start)||plan.start<1||plan.start>100000)||
         plan.links!==undefined&&(!Array.isArray(plan.links)||plan.links.length>64||
           !plan.links.every(pair=>numbers(pair)&&pair.length===2))||
         plan.from!==undefined&&!/^rental-[a-f0-9]{24}$/.test(plan.from)||

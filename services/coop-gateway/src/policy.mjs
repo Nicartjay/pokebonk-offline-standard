@@ -1,6 +1,7 @@
 import {coopMaps} from "../../../standard/common/coop-rules.mjs";
+import {coopAppearance,versusRoster} from "../../../standard/common/coop-appearance.mjs";
 export const POLICY = Object.freeze({
-  maxPlayers: 4, maxRooms: 8, maxAcceptedBuilds: 9, maxRoomCreatesPerHour:12, roomLifetimeMs: 2 * 60 * 60 * 1000,
+  maxPlayers: 4, maxRooms: 8, maxAcceptedBuilds: 12, maxRoomCreatesPerHour:12, roomLifetimeMs: 2 * 60 * 60 * 1000,
   maxBodyBytes: 36 * 1024, maxSignalBytes: 32 * 1024,
   maxRoomSignalBytes: 16 * 1024 * 1024, maxMessagesPerMinute: 60,
   credentialTtlSeconds: 300, credentialRotateBeforeMs: 120000,
@@ -91,7 +92,11 @@ export async function privateAddressKey(request, secret) {
 export function profile(value) {
   requireValue(typeof value.name === "string" && value.name.trim().length > 0 && value.name.length <= 24 &&
     !/[\u0000-\u001f\u007f]/.test(value.name) && Number.isInteger(value.species) && value.species >= 1 && value.species <= 10000, 400, "invalid_player");
-  return {name: value.name.trim(), species: value.species,maps:coopMaps(value.maps)};
+  let appearance;
+  try{appearance=coopAppearance(value.appearance);}catch{throw new Fault(400,"invalid_appearance");}
+  let roster;
+  try{if(value.roster!==undefined)roster=versusRoster(value.roster);}catch{throw new Fault(400,"invalid_versus_roster");}
+  return {name: value.name.trim(), species: value.species,maps:coopMaps(value.maps),appearance,...(roster?{roster}:{})};
 }
 export function acceptedBuild(value, env) {
   let accepted; try { accepted = JSON.parse(env.ACCEPTED_BUILD_IDS); } catch { throw new Fault(503, "builds_not_configured"); }

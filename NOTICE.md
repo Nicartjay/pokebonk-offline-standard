@@ -2,7 +2,7 @@
 
 - **Charcher**: original PokéBonk game. Original artist credits and notices are
   retained verbatim in
-  `vendor/pokebonk-standard-0.10.36/game/creditos.txt` and the prepared game.
+  `vendor/pokebonk-standard-0.10.50-complete/game/creditos.txt` and the prepared game.
 - **VdustR**: original `VdustR/pokebonk-offline` shell/build tooling. Its GNU
   Affero General Public License v3 text is retained in `LICENSE`.
 - **Nicartjay**: normal-progression offline backend integration, native storage,
@@ -13,11 +13,14 @@ This standalone repository was extracted from the Standard sources in
 `e214e96f853daac73ef3a6b7782f4875804851e0` plus the local Standard integration).
 The separate Unlocked/Tauri app was not imported.
 
-The bundled pristine snapshot is PokéBonk **0.10.36**, build **mwxeoqzj**,
-digest `1e9733726a187b9f1fc5b58a7b4d5b638d965e30df789657978454dda4402a6f`.
+The current source candidate is PokéBonk **0.10.50**, build **mx3w6s4u**,
+digest `671f11d788f96d280873f91916d0300bf88e1570c1b3cdafb4fb702cfcafbd63`.
 Its original credits, game data, assets and source provenance are retained.
 Offline modifications and additional original artwork are tracked separately
 by the structural adapter and hash-checked asset supplement.
+
+The preceding **0.10.36 / mwxeoqzj** snapshot remains unchanged at digest
+`1e9733726a187b9f1fc5b58a7b4d5b638d965e30df789657978454dda4402a6f`.
 
 The preceding **0.10.31 / mwv6wzyo** snapshot remains unchanged at
 digest `4e20fcc6612cd5c2e3e010f45136bd5e1710be74aa9975d0741d0783ffb0f7d5`.

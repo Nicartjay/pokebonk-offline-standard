@@ -5,6 +5,7 @@ import {collectImageReferences} from "../scripts/image-references.mjs";
 import {addReviewedImages} from "../scripts/asset-additions.mjs";
 import {COOP_MAPS,coopSettings} from "../common/coop-rules.mjs";
 import {ast} from "../../scripts/source.ts";
+import {readSnapshot} from "../../scripts/upstream-snapshot.ts";
 import {treasureImageReferences,treasureImagePlan} from "../scripts/cosmetic-images.mjs";
 const treasureFixture=`
   const renamedWheels=[{id:"geode",starter:246,items:[],title1:"Gems",frame1:"Quarry",grandFrame:"Crown",grandLook:"Eternal",banner:"Cavern"}];
@@ -96,8 +97,12 @@ test("original artwork and explicit upstream-404 aliases are hash checked and ca
   const accepted=JSON.parse(await readFile("standard/accepted.json","utf8"));
   const contract=JSON.parse(await readFile("standard/asset-additions.json","utf8"));
   const snapshot=accepted.snapshot+"/snapshot.json";
-  const before=await readFile(snapshot,"utf8"),files=new Map();
+  const before=await readFile(snapshot,"utf8");
+  const {files}=await readSnapshot(accepted.snapshot,accepted.digest);
+  const capturedStatus=files.get("assets/ui/icons/st-burn.png");
   const extra=await addReviewedImages(files,accepted.build);
+  assert.equal(files.get("assets/ui/icons/st-burn.png"),capturedStatus,
+    "Artwork now captured upstream must not be overwritten by the supplement.");
   assert.equal(extra.files.length,contract.files.length);
   assert.ok(files.get("assets/items/lure.png")?.length>=33,"Tasks must not fall back to a Poké Ball for Lure.");
   for(const name of ["burn","poison","para","sleep","frozen","chill","stun","confuse","charm","root","pull","wet","curse","healblock","shield"])
@@ -113,7 +118,8 @@ test("original artwork and explicit upstream-404 aliases are hash checked and ca
     assert.equal(alias.source,"https://pokebonk.com/"+alias.sourceAsset);
     assert.match(alias.sourceAsset,/^assets\/ui\/frames\/tr-[a-z0-9-]+-2\.png$/);
   }
-  await assert.rejects(addReviewedImages(new Map([["assets/ui/icons/st-burn.png",Buffer.from("different")]]),accepted.build),/overwrite/);
+  for(const entry of contract.files)
+    await assert.rejects(addReviewedImages(new Map([[entry.name,Buffer.from("different")]]),accepted.build),/overwrite/);
   await assert.rejects(addReviewedImages(new Map([["assets/ui/frames/look-geode.png",Buffer.from("different")]]),accepted.build),/alias would overwrite/);
   await assert.rejects(addReviewedImages(new Map(),"unsupported-build"),/Review/);
   assert.equal(await readFile(snapshot,"utf8"),before);

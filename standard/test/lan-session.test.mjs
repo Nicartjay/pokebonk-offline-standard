@@ -54,6 +54,23 @@ test("LAN voice uses authenticated room signaling, not game data; malformed audi
     assert.equal(host.value.members.length,2);
   }finally{c.close();}
 });
+test("LAN appearance changes belong to the authenticated sender and keep readiness and room identity",async()=>{
+  const c=await cluster(2);
+  try{
+    const [host,friend]=c.sessions;
+    friend.action("ready");await sleep();
+    const before=friend.value.me,appearance={avatar:"tr:champion",frame:"s2",title:"s2",skins:[155]};
+    friend.action("appearance",{...appearance,credential:"never"});await sleep();
+    for(const session of c.sessions){
+      const peer=session.value.members.find(member=>member.id===before);
+      assert.deepEqual(peer.appearance,appearance);assert.equal(peer.ready,true);
+      assert.equal(session.value.members[0].appearance,undefined);
+    }
+    friend.action("appearance",{avatar:"",frame:"",title:"",skins:[]});await sleep();
+    assert.equal(host.value.members[1].appearance.frame,"");
+    assert.deepEqual(c.errors,[]);
+  }finally{c.close();}
+});
 test("a returning LAN guest's early voice hello is held until the new pair opens",async()=>{
   const c=await cluster(2);
   try{

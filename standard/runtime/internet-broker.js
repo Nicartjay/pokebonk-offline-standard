@@ -2,6 +2,7 @@ import {InternetMesh} from "./internet-rtc.js";
 import {gatewayOrigin,internetInvitation,internetState} from "../common/internet-coop.mjs";
 import {COOP_RECONNECT_MS, retryDelay, coopPair, COOP_MAX_PEER_ROUND} from "../common/coop-recovery.mjs";
 import {voiceSignal} from "../common/voice-signaling.mjs";
+import {coopAppearance,versusRoster} from "../common/coop-appearance.mjs";
 
 // Native-owned, isolated broker. A lease owns its socket, mesh and callbacks:
 // nothing from a failed match may act on the next reserved seat.
@@ -87,7 +88,8 @@ export class InternetBroker {
       for(let index=0;index<(finding?3:1);index++){
         if(!this.live(run))return;
         const join=command.type==="join"?internetInvitation(command.data.invitation):null;
-        const player={name:command.player.name,maps:command.player.maps,species:command.data.species,buildId:command.identity,connectionMode:run.mode,
+        const player={name:command.player.name,maps:command.player.maps,appearance:coopAppearance(command.player.appearance),
+          ...(command.data.destination==="versus"?{roster:versusRoster(command.player.roster)}:{}),species:command.data.species,buildId:command.identity,connectionMode:run.mode,
           protocolVersion:join?.joinSecret?1:3,destination:command.data.destination??""};
         run.protocol=player.protocolVersion;
         let lease;
@@ -233,7 +235,9 @@ export class InternetBroker {
           !Number.isSafeInteger(round)||round<0||round>COOP_MAX_PEER_ROUND)throw Error("Invalid recovery generation.");
       }
     }
-    const members=value.members.map(({id,name,species,slot,ready,maps,loadout,returned})=>({id,name,species,slot,ready,maps,
+    const members=value.members.map(({id,name,species,slot,ready,maps,appearance,roster,loadout,returned})=>({id,name,species,slot,ready,maps,
+      ...(appearance!==undefined?{appearance:coopAppearance(appearance)}:{}),
+      ...(roster!==undefined?{roster:versusRoster(roster)}:{}),
       ...(loadout!==undefined?{loadout}:{}),...(returned?{returned:true}:{})}));
     const phase=mine.pending?"connecting":value.phase==="lobby"?(mine.id===value.host&&members.length===1?"hosting":"lobby"):value.phase;
     const state=internetState({phase,role:mine.id===value.host?"host":"client",me:mine.id,members,code:value.code,
@@ -318,6 +322,13 @@ export class InternetBroker {
     if(channel==="prepared"){this.send(attempt,{type:"prepared",party:data});return;}
     if(channel==="room-return"){attempt.returnedParty=data;this.send(attempt,{type:"returned",party:data});return;}
     if(channel==="room-start"){this.send(attempt,{type:"start"});return;}
+    if(channel==="room-appearance"){
+      // Older deployed services ignore cosmetics on entry. Do not send an
+      // unknown action that could disconnect an otherwise working room.
+      if(attempt.room?.appearanceProtocol===1)
+        this.send(attempt,{type:"appearance",value:coopAppearance(data)});
+      return;
+    }
     if(channel==="room-ready"){
       const mine=attempt.room?.members.find(member=>member.id===attempt.lease.member);
       this.send(attempt,{type:"ready",ready:!mine?.ready});return;

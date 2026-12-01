@@ -2,11 +2,14 @@
 // native rooms, Cloudflare credentials or installed applications are used.
 import test from "node:test";
 import assert from "node:assert/strict";
-import {readFile} from "node:fs/promises";
+import {readFile,readdir} from "node:fs/promises";
 import {OfflineBackend} from "../runtime/backend.js";
 import {validateState} from "../common/state.mjs";
 import {expeditionOwnRefs,lootKey} from "../runtime/expedition-ledger.js";
 import {ExpeditionTeamIO} from "../runtime/expedition-team.js";
+import {patchExpeditionTeam} from "../adapters/expedition-team.mjs";
+import {ast,nodesOf,literal,maybeName,one} from "../../scripts/source.ts";
+import {installLanUI} from "../runtime/lan-ui.js";
 Object.assign(globalThis,{window:globalThis,location:new URL("http://127.0.0.1:8765/"),
   addEventListener(){},removeEventListener(){},localStorage:{getItem(){return null;},setItem(){},removeItem(){}},
   matchMedia:()=>({matches:false,addEventListener(){},addListener(){}})});
@@ -46,6 +49,42 @@ const result=(f,{out=true,loot=[],...extra}={})=>({species:f.ticket.config.speci
   progress:{counters:{},research:{},seen:[],league:[],shinies:[],classics:[],forms:[]},
   exp:{out,loot,gear:{held:"e1"},bag:[],pocket:null,...extra}});
 const all=e=>[...e.stash,...e.over,...e.bag,...Object.values(e.gear),...e.pocket?[e.pocket]:[]];
+test("Expedition Host, Join and Find retain their trusted native link attributes",async()=>{
+  const {snapshot}=JSON.parse(await readFile("standard/accepted.json","utf8"));
+  const directory=`${snapshot}/game/assets`;
+  const candidates=await Promise.all((await readdir(directory)).filter(name=>/^expteam-.*\.js$/.test(name))
+    .map(name=>readFile(`${directory}/${name}`,"utf8")));
+  const source=one(candidates.filter(text=>text.includes("xt-entry")&&text.includes("xt-slots")),"captured Expedition team");
+  const output=ast(patchExpeditionTeam(source));
+  const actions=nodesOf(output,"CallExpression",node=>literal(node.arguments[0])==="a")
+    .map(node=>Object.fromEntries((node.arguments[1]?.properties??[]).map(p=>[maybeName(p.key),p.value])));
+  for(const verb of ["host","join","find"]){
+    const action=one(actions.filter(p=>literal(p["data-standard-lan-action"])===verb),`Expedition ${verb} anchor`);
+    assert.equal(literal(action.href),`/__native__/lan/${verb}`);
+    assert.equal(literal(action.role),"button");
+    assert.equal(action.onclick,undefined,"Only the native bridge should handle this action.");
+  }
+});
+test("Expedition panel sync does not replace the live room while starting, paused or finishing",()=>{
+  const previous={document:globalThis.document,PokeBonkNativeApp:globalThis.PokeBonkNativeApp,window:globalThis.window};
+  const liveRoom={expeditionIO:{}},app={coopRoom:liveRoom},document=new EventTarget();
+  const session={phase:"lobby",settings:{biome:"wilds",tier:4},members:[],me:"lan-self"};
+  const api={lan:{state:()=>structuredClone(session)}};
+  // No DOM voice HUD or its polling timer is needed in this room fixture.
+  Object.assign(globalThis,{document,PokeBonkNativeApp:app,window:undefined});
+  try{
+    installLanUI(api,{},{});
+    for(const [phase,starting,run] of [["playing",false,null],["preparing",true,null],
+      ["playing",false,{state:"pause"}],["lobby",false,{state:"over"}]]){
+      session.phase=phase;Object.assign(app,{starting,run});
+      api.syncExpeditionRoom();
+      assert.equal(app.coopRoom,liveRoom);
+    }
+    session.phase="lobby";app.run=null;
+    api.syncExpeditionRoom();
+    assert.equal(app.coopRoom.room.tier,4);
+  }finally{Object.assign(globalThis,previous);}
+});
 test("Expedition preparation escrows once, then cancellation restores gear and insurance without granting progress",async()=>{
   const f=await fixture(0,{insured:true}),committed=f.disk;
   f.select();await f.backend.prepareLan(structuredClone(f.session));assert.deepEqual(f.disk,committed);

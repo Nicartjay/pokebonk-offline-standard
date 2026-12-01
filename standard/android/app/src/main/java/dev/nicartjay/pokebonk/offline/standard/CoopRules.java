@@ -22,17 +22,19 @@ final class CoopRules {
         int tier=raw.optInt("tier",-1);
         LanPolicy.require((tier==4?raw.optString("biome").matches("wilds|safari"):
             map(raw.optString("biome"))||(tier==6||tier==7)&&"newisland".equals(raw.optString("biome")))&&
-            integer(raw.opt("tier"),0,7),"Choose a supported co-op mode and map.");
-        return new JSONObject().put("biome",tier==7?"newisland":tier==6?"forest":raw.getString("biome")).put("tier",tier);
+            integer(raw.opt("tier"),0,8),"Choose a supported co-op mode and map.");
+        return new JSONObject().put("biome",tier==7?"newisland":tier==6||tier==8?"forest":raw.getString("biome")).put("tier",tier);
     }
     static JSONObject destination(String value)throws Exception{
         if(value==null||value.isEmpty())return settings(null);
+        if("versus".equals(value))return settings(new JSONObject().put("biome","forest").put("tier",8));
         LanPolicy.require(value.matches("wilds|safari"),"Choose a supported Expedition destination.");
         return settings(new JSONObject().put("biome",value).put("tier",4));
     }
     static boolean matches(JSONObject settings,String value)throws Exception{
         JSONObject wanted=destination(value),actual=settings(settings);
-        return value==null||value.isEmpty()||actual.getInt("tier")==4&&actual.getString("biome").equals(wanted.getString("biome"));
+        return value==null||value.isEmpty()?actual.getInt("tier")!=8:"versus".equals(value)?actual.getInt("tier")==8:
+            actual.getInt("tier")==4&&actual.getString("biome").equals(wanted.getString("biome"));
     }
     static JSONObject loadout(JSONObject value)throws Exception{
         LanPolicy.require(value!=null&&value.optJSONArray("worn")!=null&&value.getJSONArray("worn").length()<=4&&
@@ -56,6 +58,7 @@ final class CoopRules {
         while(keys.hasNext()){
             JSONObject result=finished.optJSONObject(keys.next()),record=result==null?null:result.optJSONObject("record");
             JSONObject coop=record==null?null:record.optJSONObject("coop");String party=coop==null?"":coop.optString("party");
+            if(party.isEmpty()&&record!=null&&record.optJSONObject("vs")!=null)party=record.getJSONObject("vs").optString("match");
             if(LanPolicy.id(party)&&seen.add(party))out.put(party);
         }
         return out;
@@ -79,7 +82,7 @@ final class CoopRules {
         return "expedition".equals(value.optString("mode"))&&value.optString("biome").matches("wilds|safari")&&integer(value.opt("tier"),0,0)||
             "bossrush".equals(value.optString("mode"))&&"newisland".equals(value.optString("biome"))&&integer(value.opt("tier"),0,0)||
             map(value.optString("biome"))&&(value.optString("mode").matches("standard|mutation")&&integer(value.opt("tier"),0,2)||
-            value.optString("mode").matches("endless|relay")&&integer(value.opt("tier"),0,0));
+            value.optString("mode").matches("endless|relay|versus")&&integer(value.opt("tier"),0,0));
     }
     static long time(Object value)throws Exception{
         LanPolicy.require(value instanceof Number&&((Number)value).doubleValue()==((Number)value).longValue()&&
@@ -91,7 +94,7 @@ final class CoopRules {
         JSONObject raw=(JSONObject)data;JSONArray members=state.getJSONArray("members");
         if("room-seats".equals(channel)){seats(raw,members.length());return;}
         JSONObject selection=settings(raw);String id=selection.getString("biome");int tier=selection.getInt("tier");if(tier>2)tier=0;
-        if(selection.getInt("tier")==4||selection.getInt("tier")==6||selection.getInt("tier")==7)return;
+        if(selection.getInt("tier")==4||selection.getInt("tier")==6||selection.getInt("tier")==7||selection.getInt("tier")==8)return;
         for(int i=0;i<members.length();i++)LanPolicy.require(maps(members.getJSONObject(i).optJSONObject("maps")).optInt(id,-1)>=tier,
             "A teammate has not unlocked this map or difficulty.");
     }

@@ -28,7 +28,7 @@ export async function importRentalCapture(directory) {
   const knownFusion=value=>known.has(value)||/^fu-\d+$/.test(value)&&pokemonIds.has(Number(value.slice(3)))||
     /^fu-t-[a-z]+$/.test(value)&&types.has(value.slice(5))||
     /^fu-r-[a-z0-9_-]+$/.test(value)&&known.has(value.slice(5));
-  for(const file of target.files.filter(file=>/^assets\/(?:assets|moves|cosmetics|machine)-[\w-]+\.js$/.test(file.name))){
+  for(const file of target.files.filter(file=>/^assets\/(?:assets|math|moves|cosmetics|machine|registry)-[\w-]+\.js$/.test(file.name))){
     const bytes=await readFile(path.join(targetRoot,"game",file.name));
     if(bytes.length!==file.bytes||sha(bytes)!==file.sha256)throw Error("Rental reference catalog integrity mismatch.");
     for(const node of [...nodesOf(ast(bytes.toString()),"Literal"),...nodesOf(ast(bytes.toString()),"TemplateLiteral")]){
@@ -46,7 +46,7 @@ export async function importRentalCapture(directory) {
       const original=raw.build,plan=original.plan;
       if(!plan||typeof plan!=="object")throw Error("Missing rental plan.");
       for(const key of Object.keys(original))if(!["member","plan","off","types"].includes(key))unknownBuildKeys.add(key);
-      for(const key of Object.keys(plan))if(!["moves","favs","vits","fus","items","arch","from","relics","note","links"].includes(key))unknownPlanKeys.add(key);
+      for(const key of Object.keys(plan))if(!["moves","favs","vits","fus","items","arch","from","relics","note","links","start"].includes(key))unknownPlanKeys.add(key);
       const unavailable=[
         ...list(plan.moves).filter(value=>!moveIds.has(value)).map(value=>"Move "+value),
         ...list(original.off).filter(value=>!moveKeys.has(value)).map(value=>"Move "+value),
@@ -55,11 +55,12 @@ export async function importRentalCapture(directory) {
         ...list(raw.items).filter(value=>!known.has(value)).map(value=>"Archive: "+value),
         ...list(plan.relics).filter(value=>!known.has(value)).map(value=>"Relic: "+value),
         ...list(plan.links).flat().filter(value=>!moveIds.has(value)).map(value=>"Linked move "+value),
+        ...(plan.start!==undefined&&!moveIds.has(plan.start)?["Starting move "+plan.start]:[]),
       ];
       const build={member:original.member,plan:{moves:list(plan.moves),favs:list(plan.favs),vits:list(plan.vits),fus:list(plan.fus),
         items:list(plan.items),...(plan.arch?{arch:list(plan.arch)}:{}),...(plan.from?{from:id(plan.from)}:{}),
         ...(plan.relics?{relics:list(plan.relics)}:{}),...(plan.note?{note:clean(plan.note,1000)}:{}),
-        ...(plan.links?{links:list(plan.links)}:{})},
+        ...(plan.links?{links:list(plan.links)}:{}),...(plan.start!==undefined?{start:plan.start}:{})},
         off:list(original.off),types:list(original.types)};
       return {id:id(raw.id),name:clean(raw.name)||"Trainer",avatar:clean(raw.avatar),frame:clean(raw.frame),
         skins:list(raw.skins),species:raw.species,rank:raw.rank??0,kills:raw.kills??0,time:raw.time??0,

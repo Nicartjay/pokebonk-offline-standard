@@ -6,14 +6,20 @@ const now = Date.UTC(2026, 10, 24, 12);
 const usage = {scope: "account-shared-realtime-egress", complete: true, bytes: 0, asOf: now,
   periodStart: Date.UTC(2026, 10, 1), periodEnd: Date.UTC(2026, 11, 1)};
 const env = {TURN_MODE: "guarded-payg", TURN_PAYG_RISK_ACCEPTED: "true", TURN_CUTOFF_BYTES: String(POLICY.cutoffBytes)};
-test("the voice test build can be added without retiring any of eight accepted builds",()=>{
-  const previous=Array.from({length:8},(_,i)=>`approved-release-build-${i}`),next="approved-voice-test-build";
-  const vars={ACCEPTED_BUILD_IDS:JSON.stringify([...previous,next])};
-  for(const identity of [...previous,next])assert.equal(acceptedBuild(identity,vars),identity);
+test("both 1.5.0 test builds fit without retiring any of nine deployed identities",()=>{
+  const previous=Array.from({length:9},(_,i)=>`approved-release-build-${i}`);
+  const next=["approved-1.5.0-test-build17","approved-1.5.0-test-build18"];
+  const vars={ACCEPTED_BUILD_IDS:JSON.stringify([...previous,...next])};
+  for(const identity of [...previous,...next])assert.equal(acceptedBuild(identity,vars),identity);
   assert.throws(()=>acceptedBuild("unapproved-client-build",vars),{status:409,code:"matching_build_required"});
-  assert.throws(()=>acceptedBuild(next,{ACCEPTED_BUILD_IDS:JSON.stringify([...previous,next,"one-build-too-many"])}),
+  const full=[...previous,...next,"approved-future-test-build"];
+  assert.equal(full.length,POLICY.maxAcceptedBuilds);
+  assert.equal(acceptedBuild(full.at(-1),{ACCEPTED_BUILD_IDS:JSON.stringify(full)}),full.at(-1));
+  assert.throws(()=>acceptedBuild(next[0],{ACCEPTED_BUILD_IDS:JSON.stringify([...full,"one-build-too-many"])}),
     {status:503,code:"builds_not_configured"});
   assert.equal(POLICY.maxRooms,8);
+  assert.equal(POLICY.maxPlayers,4);
+  assert.equal(POLICY.cutoffBytes,800000000000);
 });
 test("disabled relay is the default; soft controls never advertise a hard billing cap", async () => {
   assert.throws(() => relayAdmission({env: {}, usage, now}), /turn_disabled/);

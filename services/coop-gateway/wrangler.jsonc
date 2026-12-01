@@ -9,13 +9,13 @@
     "enabled": false
   },
   "vars": {
-    "SERVICE_ENABLED": "true",
+    "ACCEPTED_BUILD_IDS": "[\"PB-LAN2|dev.nicartjay.pokebonk.offline.standard|1.3.1|mwv6wzyo|0d6f7b23b1f6f4ea6881e573eb948e04ad03ceba8c79e0064d12eafe727163b7\",\"PB-LAN2|dev.nicartjay.pokebonk.offline.standard|1.3.0|mwv6wzyo|139efc4fd382e472252e03b9b0a911b43383475bfc51846866fa25e4bb13b483\",\"PB-LAN2|dev.nicartjay.pokebonk.offline.standard|1.3.0|mwv6wzyo|3073d3a05a1077d67f61164852f5144fc82bdd0caa911d7ae5734b83ae4bfc4b\",\"PB-LAN2|dev.nicartjay.pokebonk.offline.standard|1.2.0|mwsewi0r|6bee30becbb084a9fd376655e6a78334f5613038056fb3d8d88c7f6871e11417\",\"PB-LAN2|dev.nicartjay.pokebonk.offline.standard|1.1.0|mwsewi0r|d1b132facb0e823c337a929f6ea262538d5f1284ed2aa0daa6a0504018187d2a\",\"PB-LAN2|dev.nicartjay.pokebonk.offline.standard|1.1.0|mwsewi0r|659b80e7864cf1ed40a62049437c3cc55e9ff83c463f907ea10f952dd3fe3e52\",\"PB-LAN2|dev.nicartjay.pokebonk.offline.standard|1.1.0|mwsewi0r|5a4406d21fa73b38e4af108f00a10e0c0f2f0ec09761521bba1e2144cad53378\",\"PB-LAN2|dev.nicartjay.pokebonk.offline.standard|1.1.0|mwsewi0r|c865c15f3c51d8209a7831de1771c85055b74111e821bf600200ac3d2299a8cb\",\"PB-LAN2|dev.nicartjay.pokebonk.offline.standard|1.4.0|mwxeoqzj|ac9d58ceac12207b5632428470872eb5fc7becdfd6559b4fa6d68b0fd0cb8c97\",\"PB-LAN2|dev.nicartjay.pokebonk.offline.standard|1.5.0|mx3w6s4u|0f5430b071d1569b11056129a2cf272d797affb2448a84ac6cb7b56d837b3f5b\",\"PB-LAN2|dev.nicartjay.pokebonk.offline.standard|1.5.0|mx3w6s4u|849a509151c6d0e0b1278d310e4582c74cc3ade85e180caafff9a1d6bb0fd32d\"]",
     "PUBLIC_MATCHMAKING_ENABLED": "true",
-    "TURN_MODE": "guarded-payg",
-    "TURN_PAYG_RISK_ACCEPTED": "true",
     "REALTIME_SUBSCRIPTION_ID": "6bb19b43ef9442ea886d3cf01484f647",
-    "ACCEPTED_BUILD_IDS": "[\"PB-LAN2|dev.nicartjay.pokebonk.offline.standard|1.1.0|mwsewi0r|d1b132facb0e823c337a929f6ea262538d5f1284ed2aa0daa6a0504018187d2a\",\"PB-LAN2|dev.nicartjay.pokebonk.offline.standard|1.1.0|mwsewi0r|659b80e7864cf1ed40a62049437c3cc55e9ff83c463f907ea10f952dd3fe3e52\",\"PB-LAN2|dev.nicartjay.pokebonk.offline.standard|1.1.0|mwsewi0r|5a4406d21fa73b38e4af108f00a10e0c0f2f0ec09761521bba1e2144cad53378\",\"PB-LAN2|dev.nicartjay.pokebonk.offline.standard|1.1.0|mwsewi0r|c865c15f3c51d8209a7831de1771c85055b74111e821bf600200ac3d2299a8cb\"]",
-    "TURN_CUTOFF_BYTES": "800000000000"
+    "SERVICE_ENABLED": "true",
+    "TURN_CUTOFF_BYTES": "800000000000",
+    "TURN_MODE": "guarded-payg",
+    "TURN_PAYG_RISK_ACCEPTED": "true"
   },
   "durable_objects": {
     "bindings": [
@@ -42,5 +42,7 @@
     "crons": [
       "* * * * *"
     ]
-  }
+  },
+  "keep_vars": true,
+  "compatibility_flags": []
 }

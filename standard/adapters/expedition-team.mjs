@@ -23,15 +23,32 @@ export function patchExpeditionTeam(source){
     node.init.arguments.length===1&&maybeName(node.init.arguments[0])===panelApp),"Expedition panel room").id.name;
   const summaryMap=maybeName(one(method(update,"set"),"Expedition loadout map").callee.object);
   const changes=[],replace=(node,text)=>changes.push({...node,text});
+  const slot=one(nodesOf(tree,"VariableDeclarator",node=>node.init?.type==="ArrowFunctionExpression"&&
+    has(node.init,"xt-slot taken")),"original Expedition trainer slot").init;
+  const member=maybeName(slot.params[1]);
+  const portrait=one(nodesOf(slot,"CallExpression",node=>cls(node,"xt-mon")),"Expedition trainer portrait");
+  if(!member||portrait.arguments.length!==3)throw Error("Unsupported Expedition trainer portrait.");
+  replace(portrait.arguments[2],`globalThis.PokeBonkOfflineUI.expeditionTrainerPortrait(${member},()=>${source.slice(portrait.arguments[2].start,portrait.arguments[2].end)})`);
+  const name=one(nodesOf(slot,"CallExpression",node=>cls(node,"xt-name")),"Expedition trainer name");
+  replace({start:name.arguments[2].start,end:name.arguments[2].start},"globalThis.PokeBonkOfflineUI.coopTrainerTag(),");
+  replace({start:name.end,end:name.end},`,globalThis.PokeBonkOfflineUI.expeditionTrainerTitle(${member})`);
+  const updateRoom=maybeName(update.params[0]);
+  if(!updateRoom)throw Error("Unsupported Expedition loadout publisher.");
+  // Do not cache a summary as sent while the native room still rejects lobby
+  // actions, e.g. when the first trainer has returned and others are playing.
+  replace({start:update.body.start+1,end:update.body.start+1},
+    `if(!["hosting","lobby"].includes(${updateRoom}.phase))return;`);
   const mount=one(functions.filter(node=>has(node,"ex-card exb-team")),"Expedition party-panel mount");
   const mountClass=one(nodesOf(mount,"Property",node=>maybeName(node.key)==="class"&&literal(node.value)==="ex-card exb-team"),"Expedition team native-action root");
   replace(mountClass.value,'"ex-card exb-team offline-lan-room offline-expedition-room"');
   const native=(call,verb)=>{
     const opts=call.arguments[1];
+    const style=prop(opts,"class")?.value;
+    if(!style||!prop(opts,"onclick"))throw Error("Unsupported Expedition native action.");
     replace(call.arguments[0],'"a"');
-    replace(prop(opts,"onclick").value,"()=>{}");
-    if(prop(opts,"disabled"))replace(prop(opts,"disabled").value,"false");
-    replace({start:opts.end-1,end:opts.end-1},`,href:"/__native__/lan/${verb}","data-standard-lan-action":"${verb}",role:"button"`);
+    // Replace the props together: when onclick ends immediately before `}`,
+    // an insertion at that boundary is filtered as part of the onclick edit.
+    replace(opts,`{class:${source.slice(style.start,style.end)},href:"/__native__/lan/${verb}","data-standard-lan-action":"${verb}",role:"button"}`);
   };
   // Discard the actual official room constructor, not just its visible entry.
   const official=one(nodesOf(tree,"VariableDeclarator",node=>node.init?.type==="ClassExpression"&&
@@ -74,6 +91,9 @@ export function patchExpeditionTeam(source){
   // Feed the actual captured summary renderer from sanitized native state.
   replace({start:panel.body.start+1,end:panel.body.start+1},
     `globalThis.PokeBonkOfflineUI.syncExpeditionRoom();`);
+  const appDecl=one(nodesOf(panel,"VariableDeclaration",node=>node.declarations.some(item=>maybeName(item.id)===panelApp)),
+    "Expedition panel app declaration");
+  replace({start:appDecl.end,end:appDecl.end},`;if(${panelApp}?.starting||${panelApp}?.run)return;`);
   // Insert after the unique room getter declaration, before the panel uses it.
   const roomDecl=one(nodesOf(panel,"VariableDeclaration",node=>node.declarations.some(item=>maybeName(item.id)===panelRoom)),
     "Expedition room context declaration");

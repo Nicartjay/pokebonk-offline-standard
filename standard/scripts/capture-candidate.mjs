@@ -2,7 +2,7 @@
 import {readFile, realpath, access, writeFile} from "node:fs/promises";
 import path from "node:path";
 import {sha} from "./prepare.mjs";
-import {ast, configContext, one} from "../../scripts/source.ts";
+import {ast, configContext, one,nodesOf,maybeName} from "../../scripts/source.ts";
 import {versionForBuild} from "../../scripts/upstream-version.ts";
 import {requestUpstream} from "../../scripts/upstream-request.ts";
 import {writeSnapshot, readSnapshot} from "../../scripts/upstream-snapshot.ts";
@@ -40,6 +40,19 @@ if (reuseArg) {
 }
 const contract = JSON.parse(await readFile(resourcesArg, "utf8"));
 if (contract.reviewedBuild !== graph.build || !Array.isArray(contract.required) || !Array.isArray(contract.optional)) throw new Error("Resource contract must be explicitly reviewed for this exact build.");
+// Music is catalog-driven too. A new track must not slip through an image-only
+// delta review and remain missing until a player enters its new mode.
+const trackCatalogs=[...files].filter(([name])=>/^assets\/dom-.*\.js$/.test(name)).flatMap(([,bytes])=>
+  nodesOf(ast(bytes.toString()),"ObjectExpression",node=>["menu","ingame1","boss"].every(key=>
+    node.properties.some(property=>maybeName(property.key)===key))&&node.properties.every(property=>
+      property.value?.type==="ObjectExpression"&&property.value.properties.some(item=>maybeName(item.key)==="loop"))));
+const tracks=one(trackCatalogs,"original decoded-music catalog");
+for(const property of tracks.properties){
+  const name=maybeName(property.key);
+  if(!/^[a-z0-9-]{1,64}$/.test(name??""))throw Error("Unsupported music track identity.");
+  for(const format of ["ogg","mp3"])if(!contract.required.includes(`assets/music/${name}.${format}`))
+    throw Error("Review the new required offline music track: "+name+"."+format);
+}
 const names = [...contract.required, ...contract.optional];
 if (new Set(names).size !== names.length || names.length > 12000) throw new Error("Duplicate/oversized resource contract.");
 const destination = path.join("upstream/standard-candidates", graph.build);

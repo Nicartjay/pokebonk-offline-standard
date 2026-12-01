@@ -1,5 +1,21 @@
 [
   {
+    "version": "1.5.0",
+    "date": "2026-12-01",
+    "status": "Stable release",
+    "upstream": {
+      "version": "0.10.50",
+      "build": "mx3w6s4u"
+    },
+    "changes": [
+      "Updated the complete bundled client to game 0.10.50, including the current gameplay, balance, co-op capture, starting-move and performance fixes.",
+      "The original animated Versus button replaces Survival on the homepage; Survival is available in Modes. The tablet button rows keep Co-op clear of Tasks.",
+      "Compact Versus connection controls use the full selector width for Internet modes and retain centered four-character LAN or six-character Internet codes.",
+      "Adapted the original friendly Versus rooms, bans, blind picks, tactics, invasions, shared match clock and same-room rematches to the existing native peer transport. No public ladder, prizes or ranked account services.",
+      "Preserved the Expedition start/return fixes and friend avatar/frame/title synchronization."
+    ]
+  },
+  {
     "version": "1.4.0",
     "date": "2026-11-27",
     "status": "Release build",

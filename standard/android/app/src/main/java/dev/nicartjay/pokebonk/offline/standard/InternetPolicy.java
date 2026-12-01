@@ -30,16 +30,21 @@ final class InternetPolicy {
         JSONObject value=new JSONObject();
         // Native boundary allowlist, including nested objects. Broker tokens,
         // ICE credentials/candidates and service URLs never enter the game.
-        for(String key:new String[]{"phase","linked","role","me","code","error","match","disconnected","chat","members","discovery","peerLinks","departed","recovery","settings","seats","rulesAt"})
+        for(String key:new String[]{"phase","linked","role","me","code","error","match","disconnected","chat","members","discovery","peerLinks","departed","recovery","settings","seats","rulesAt","lastParty"})
             if(source.has(key))value.put(key,source.get(key));
         String invitation=source.optString("invitation","");
         JSONObject checked=LanPolicy.state(value),result=new JSONObject();
-        for(String key:new String[]{"phase","linked","role","me","code","error","disconnected","peerLinks","departed","recovery","settings","seats","rulesAt"})if(checked.has(key))result.put(key,checked.get(key));
+        for(String key:new String[]{"phase","linked","role","me","code","error","disconnected","peerLinks","departed","recovery","settings","seats","rulesAt","lastParty"})if(checked.has(key))result.put(key,checked.get(key));
         org.json.JSONArray members=new org.json.JSONArray(),incoming=checked.getJSONArray("members");
         for(int i=0;i<incoming.length();i++){
             JSONObject member=new JSONObject(),raw=incoming.getJSONObject(i);
             for(String key:new String[]{"id","name","species","slot","ready"})member.put(key,raw.get(key));
             member.put("maps",CoopRules.maps(raw.optJSONObject("maps")));
+            // LanPolicy already validated and rebuilt the data-only summary.
+            if(raw.has("loadout"))member.put("loadout",raw.getJSONObject("loadout"));
+            if(raw.has("appearance"))member.put("appearance",raw.getJSONObject("appearance"));
+            if(raw.has("roster"))member.put("roster",raw.getJSONArray("roster"));
+            if(Boolean.TRUE.equals(raw.opt("returned")))member.put("returned",true);
             members.put(member);
         }
         result.put("members",members).put("connectionMode",mode);

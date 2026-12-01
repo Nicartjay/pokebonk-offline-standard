@@ -1,0 +1,1 @@
+export{C as startCampo}from"./campobuild-BKKHSGuk-mx3w6s4u.js";

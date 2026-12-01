@@ -133,6 +133,9 @@
 .screen.mm.offline-menu .logo.hero > button.logo-ver:hover,
 .screen.mm.offline-menu .logo.hero > button.logo-ver:focus-visible { transform: rotate(-3deg) scale(1.06); }
 .screen.mm.offline-menu .mm-nav {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
   width: 100%;
   min-width: 0;
   contain: inline-size; /* Keep intrinsic button text from widening the dock. */
@@ -145,7 +148,7 @@
   gap: 10px;
   height: clamp(106px, 13.2vh, 132px);
 }
-.screen.mm.offline-menu .mm-pair { display: grid; grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 8px; min-width: 0; }
+.screen.mm.offline-menu .mm-pair { display: grid; grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 8px; min-width: 0; min-height: 0; height: 100%; }
 .screen.mm.offline-menu .mm-item { min-width: 0; container-type: normal; transform: skew(-6deg); }
 .screen.mm.offline-menu .mm-item > * { transform: skew(6deg); }
 .screen.mm.offline-menu .mm-item.focus { transform: skew(-6deg) translateY(-4px); }
@@ -796,3 +799,15 @@
   .offline-exp-team-entry > .offline-lan-fields { grid-template-columns:1fr; }
   .offline-expedition-room .offline-exp-team-tools { align-items:stretch; }
 }
+/* Keep the captured 0.10.50 Versus typography/effects, rather than applying
+   the old compact Survival label rules to the new animated button. */
+/* The paired row must fit its real grid track on older tablet WebViews too.
+   Keep enough room for Co-op's icon/text instead of letting Tasks cover it.
+   An explicit adapter class avoids depending on :has() support for layout. */
+.screen.mm.offline-menu .mm-pair.offline-versus-pair{grid-template-rows:minmax(0,1.9fr) minmax(40px,1fr)}
+.screen.mm.offline-menu .offline-versus-pair>.mm-item{min-height:0;height:auto;align-self:stretch}
+.screen.mm.offline-menu .mm-pair>.mm-item.vsx{justify-content:center;align-items:center;gap:0;padding:2px 8px}
+.screen.mm.offline-menu .mm-pair>.vsx .mm-ic{position:absolute;width:150px;height:70px;top:50%;left:50%;margin:-35px 0 0 -75px;background:none;box-shadow:none;pointer-events:none}
+.screen.mm.offline-menu .mm-pair>.vsx .mm-tx{align-items:center;gap:2px;margin-top:4px}
+.screen.mm.offline-menu .mm-pair>.vsx .mm-tx b{display:inline-flex;align-items:stretch;font:900 clamp(20px,1.7vw,24px)/1 "Tektur",var(--font-title);letter-spacing:.03em;transform:skew(-12deg)}
+.screen.mm.offline-menu .mm-item.vsx>.vsx-bg,.screen.mm.offline-menu .mm-item.vsx>.vsx-fx{transform:none}

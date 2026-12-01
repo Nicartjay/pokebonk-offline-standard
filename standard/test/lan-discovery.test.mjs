@@ -88,7 +88,7 @@ function controller({profile={league:[4],name:"Player",unfinished:false},result=
 test("Find automatically joins an eligible discovered room using the owned default, without hosting another",async()=>{
   const c=controller({result:{rooms:[advertisedRoom(host())],cancelled:false}});
   await c.native.command("find",{species:4});
-  assert.deepEqual(c.calls,["find",{action:"join",data:{species:4,invitation:host().invitation}}]);
+  assert.deepEqual(c.calls,["find",{action:"join",data:{species:4,invitation:host().invitation,destination:""}}]);
   assert.equal(c.events[0].value.discovery.status,"searching");
   assert.equal(c.events.at(-1).value.discovery.status,"joining");
 });

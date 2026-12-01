@@ -20,7 +20,8 @@ import {requireSeasonalCatalog,patchSeasonalCosmeticCatalog} from "./seasonal-ma
 import {voiceAudioEdits} from "./voice-audio.mjs";
 import {cardPurchaseExport, patchTrainerCard} from "./trainer-card.mjs";
 
-export function patchSnapshot(input, {bindings, splitServices = false, trainerCard = false} = {}) {
+export function patchSnapshot(input, {bindings, splitServices = false, trainerCard = false, artworkNames = input.keys(),nativeVersus=false} = {}) {
+const artwork=[...artworkNames];
 const output = new Map(input);
 const names = [...input.keys()].filter(name=>name.startsWith("assets/")).map(name=>path.posix.basename(name));
 const get = name => input.get("assets/"+name).toString();
@@ -35,10 +36,10 @@ const config = module(source=>source.includes("slot-move")&&source.includes("dat
 const cosmetics = one(names.filter(name=>name.startsWith("cosmetics-")&&name.endsWith(".js")), "cosmetics module");
 const training = module(source=>source.includes("as trainingSetup"), "training setup");
 const parse = source => parseJS(source, { ecmaVersion: "latest", sourceType: "module" });
-const enableExpedition = ["mwsewi0r", "mwv6wzyo", "mwxeoqzj"].some(build =>
+const enableExpedition = ["mwsewi0r", "mwv6wzyo", "mwxeoqzj","mx3w6s4u"].some(build =>
   input.get("index.html").toString().includes(`content="${build}"`));
 const expedition = enableExpedition ? expeditionContract(input) : null;
-const enableExpeditionTeam=["mwv6wzyo","mwxeoqzj"].some(build =>
+const enableExpeditionTeam=["mwv6wzyo","mwxeoqzj","mx3w6s4u"].some(build =>
   input.get("index.html").toString().includes(`content="${build}"`));
 if(enableExpeditionTeam)requireSeasonalCatalog(get(config),get(cosmetics));
 const expeditionTeam=enableExpeditionTeam?module(source=>source.includes("xt-entry")&&source.includes("xt-slots")&&source.includes("exb-team-room"),
@@ -69,8 +70,21 @@ for (const edit of graphicsEdits(sourceMain,mainTree)) add(main,edit,edit.text);
 const audio=module(source=>source.includes("setVolumes(")&&source.includes("preloadTrack(")&&
   ["musicBus","sfxBus","cryBus"].every(bus=>source.includes(bus)),"game audio graph module");
 for(const edit of voiceAudioEdits(get(audio)))add(audio,edit,edit.text);
-if(enableExpeditionTeam)
+if(enableExpeditionTeam){
   for (const edit of coopBossHudEdits(sourceMain,mainTree)) add(main,edit,edit.text);
+  const results=one(mainTree.body.filter(node=>node.type==="FunctionDeclaration"&&
+    nodesOf(node,"CallExpression",call=>maybeName(call.callee.property)==="add"&&
+      call.arguments.some(arg=>literal(arg)==="xs-modal")).length===1),"original Expedition results");
+  const returnButton=one(nodesOf(results,"CallExpression",node=>literal(node.arguments[0])==="button"&&
+    node.arguments[1]?.properties?.some(property=>maybeName(property.key)==="onclick"&&
+      maybeName(property.value?.property)==="onHub")),"original Expedition results return button");
+  const [run]=results.params.map(maybeName),props=returnButton.arguments[1],label=returnButton.arguments.at(-1);
+  if(!run||label?.type!=="CallExpression"||label.callee.type!=="Identifier")
+    throw Error("Unsupported Expedition result return binding.");
+  add(main,{start:props.end-1,end:props.end-1},
+    `,...(${run}.coop?{"data-standard-coop-return":"true"}:{})`);
+  add(main,label,`${run}.coop?${label.callee.name}("Cooperativo"):${sourceMain.slice(label.start,label.end)}`);
+}
 if(enableExpedition){
   const {run}=requireCoopRecoveryContract(mainTree);
   const constructor=one(run.body.body.filter(method=>maybeName(method.key)==="constructor"),"game run constructor");
@@ -118,7 +132,7 @@ add(main,hudLook,sourceMain.slice(hudLook.start,hudLook.value.body.start+1)+
   hudTail);
 
 add(serviceFile, factory, `function ${factory.id.name}(data){
-  const backend=new globalThis.PokeBonkOfflineBackend({data,rules:__OFFLINE_RULES__,config:__OFFLINE_CONFIG__,cosmetics:__OFFLINE_COSMETICS__,modes:__OFFLINE_MODES__,${enableExpedition ? "expedition:__OFFLINE_EXPEDITION__," : ""}});
+  const backend=new globalThis.PokeBonkOfflineBackend({data,rules:__OFFLINE_RULES__,config:__OFFLINE_CONFIG__,cosmetics:__OFFLINE_COSMETICS__,modes:__OFFLINE_MODES__,${enableExpedition ? "expedition:__OFFLINE_EXPEDITION__," : ""}${nativeVersus?"versusRules:__OFFLINE_VERSUS__,":""}});
   backend[${JSON.stringify(heartbeatName)}]=(...args)=>backend.checkpoint(...args);return backend
 }`);
 add(serviceFile, backendDefinition, "class {}");
@@ -165,7 +179,15 @@ for (const node of mainTree.body) {
           const options=returnButton.arguments[1];
           const marked=old.slice(0,options.end-1-method.start)+',"data-standard-coop-return":"true"'+
             old.slice(options.end-1-method.start);
-          const rewritten=marked.slice(0,from)+'"Personal records","Saved on this device"'+marked.slice(to);
+          let rewritten=marked.slice(0,from)+'"Personal records","Saved on this device"'+marked.slice(to);
+          if(enableExpeditionTeam){
+            const action=one(nodesOf(method,"Property",node=>maybeName(node.key)==="onHub"&&
+              nodesOf(node.value,"MemberExpression",member=>maybeName(member.property)==="onExpedition").length),
+            "original Expedition result return action").value;
+            if(action.end-method.start>from)throw Error("Unsupported Expedition return action ordering.");
+            rewritten=rewritten.slice(0,action.start-method.start)+
+              `()=>${run}.coop?this.onCoop?.():this.onExpedition?.()`+rewritten.slice(action.end-method.start);
+          }
           add(main, method, rewritten.slice(0, bodyStart) + guard + rewritten.slice(bodyStart));
         }
       }
@@ -176,7 +198,7 @@ for (const node of mainTree.body) {
         const argument=maybeName(method.value.params[0]),body=method.value.body;
         if(!argument)throw new Error("Unsupported application run config.");
         add(main,method,sourceMain.slice(method.start,body.start+1)+
-          `if(!${argument}.coop&&["hosting","connecting","lobby","preparing","playing"].includes(globalThis.PokeBonkLocalCoop?.state().phase)){this.notice("Leave the local co-op room before starting a solo or practice run.");return false;}`+
+          `if(!${argument}.coop&&${nativeVersus?`${argument}.mode!=="versus"&&`:""}["hosting","connecting","lobby","preparing","playing"].includes(globalThis.PokeBonkLocalCoop?.state().phase)){this.notice("Leave the local co-op room before starting a solo or practice run.");return false;}`+
           sourceMain.slice(body.start+1,method.end));
       }
       if (enableExpedition && method.key.name === "launch") {
@@ -313,14 +335,14 @@ const offlineMenu = `function Lw(e){
   const play=saved?item("play",K("poke-ball"),"Continue","Saved run","var(--red)",()=>e.offerSaved("menu")):
     item("play",K("poke-ball"),"Play","Classic mode","var(--red)",()=>mT(e));
   play.append(q("span",{class:"mm-partner"},J(n.lastSpecies)),q("span",{class:"mm-shine","aria-hidden":"true"}));
-  const endless=item("endless",K("moon-stone"),"Survival","Endless mode","#5a4cd8",()=>mT(e,"endless"));
-  endless.querySelector(".mm-ic").append(...[0,1,2].map(index=>q("i",{class:"mm-star",style:{"--k":index}})));
+  const endless=${nativeVersus?'localVersusHome(e,item)':'item("endless",K("moon-stone"),"Survival","Endless mode","#5a4cd8",()=>mT(e,"endless"))'};
+  ${nativeVersus?'':'endless.querySelector(".mm-ic").append(...[0,1,2].map(index=>q("i",{class:"mm-star",style:{"--k":index}})));'}
   const coop=${enableExpedition ? 'item("endless coop offline-lan-entry",Z("friends",40),"Co-op","With friends","#1fa86a",()=>globalThis.PokeBonkOfflineUI.localCoop())' : "null"};
   if(coop)coop.title="Co-op: five modes with up to three friends over LAN or optional Internet connections";
   const hub=localModeHub(item,()=>localModeOptions(e));
-  hub.querySelector(".mm-tx b").textContent="Modes";hub.querySelector(".mm-tx small").textContent="4 modes";
+  hub.querySelector(".mm-tx b").textContent="Modes";hub.querySelector(".mm-tx small").textContent="${nativeVersus?5:4} modes";
   hub.setAttribute("aria-label","Game modes");
-  const modes=q("div",{class:"mm-modes"},play,coop?q("div",{class:"mm-pair"},endless,coop):endless,hub);
+  const modes=q("div",{class:"mm-modes"},play,coop?q("div",{class:"mm-pair${nativeVersus?" offline-versus-pair":""}"},endless,coop):endless,hub);
   const event=item("event",Z("rush-trophy",40),"Mewtwo Strikes Back","Event challenge","#8a3aff",()=>localEventView(e,"rush26"));
   event.style.setProperty("--ev-img",'url("assets/ui/events/rush-card.jpg")');
   event.title="Boss Rush · earned pass rewards and missions · no deadline";
@@ -409,6 +431,9 @@ for(const [role, marker] of Object.entries({
   if(role==="Pw") matches=matches.filter(n=>sourceMenus.slice(n.start,n.end).includes("fullscreenchange"));
   roleActual.set(role,one(matches,`Standard ${role} structural role`).id.name);
 }
+if(nativeVersus)roleActual.set("localVersusHome",one(declarations.filter(node=>
+  [...nodesOf(node,"Literal"),...nodesOf(node,"TemplateLiteral")].some(value=>literal(value)==="vsx-halo")),
+  "original animated homepage Versus button").id.name);
 if(trainerCard)roleActual.set("CE",one(declarations.filter(node=>
   nodesOf(node,"ImportExpression",value=>/^\.\/cardcustom-[\w-]+\.js$/.test(literal(value.source)??"")).length===1&&
   nodesOf(node,"Property",value=>maybeName(value.key)==="avatarTab").length===1),
@@ -440,6 +465,10 @@ roleActual.set("localTitlePokemonName",titleFormatter.arguments[1].name);
 const originalTrainerAvatar=one(nodesOf(originalMenu,"CallExpression",node=>
   node.arguments[1]?.properties?.some(property=>maybeName(property.key)==="class"&&literal(property.value)==="tr-av")),
   "homepage trainer portrait");
+const avatarFormatter=one(nodesOf(originalTrainerAvatar,"CallExpression",node=>node.arguments.length===5&&
+  maybeName(node.arguments[0]?.property)==="avatar"&&maybeName(node.arguments[1]?.property)==="frame"),
+  "homepage framed avatar formatter");
+if(avatarFormatter.callee.type!=="Identifier")throw Error("Unsupported co-op framed avatar formatter.");
 const originalAvatarStyle=originalTrainerAvatar.arguments[1].properties.find(property=>maybeName(property.key)==="style")?.value;
 const avatarColor=originalAvatarStyle?.properties?.find(property=>literal(property.key)==="--c")?.value;
 if(avatarColor?.type!=="CallExpression"||avatarColor.callee.type!=="Identifier"||
@@ -527,6 +556,7 @@ for (const node of parse(sourceMenus).body) {
     const members=e.meta.profile.league.filter(Xt),portraits=[members[0],members[Math.floor(members.length/2)],members[members.length-1]]
       .filter((id,index,all)=>id!=null&&all.indexOf(id)===index);
     return [
+      ${nativeVersus?'{id:"endless",icon:()=>q("span",{class:"mh-endless"},K("moon-stone"),...[0,1,2].map(index=>q("i",{class:"mm-star",style:{"--k":index}}))),title:"Survival",color:"#5a4cd8",sub:"Endless mode",desc:"Survive the growing horde",action:()=>mT(e,"endless")},':""}
       {id:"relay",icon:()=>q("span",{class:"rv-hubic n"+portraits.length},...portraits.map(id=>J(id))),title:"Relay",color:"#e0306a",chip:"TEAM",
         sub:"Four Pokémon · one at a time",desc:"Recruit your League and swap during the run",action:()=>mT(e,"relay")},
       {id:"mutation",icon:()=>Z(mutation.icon,50),title:mutation.name,color:mutation.color,chip:"DAILY",
@@ -781,18 +811,28 @@ for (const file of names.filter(name => name.endsWith(".js"))) {
       };
       for(const [role,keys]of Object.entries(exports)){
         const file={rules,config,cosmetics}[role],kind={rules:"buildshare",config:"assets",cosmetics:"cosmetics"}[role];
-        const declarations=keys.map(key=>`${bindings.exported(kind,key)} as ${key}`);
-        if(trainerCard&&role==="rules")declarations.push(`${cardPurchaseExport(get(rules))} as buyCard`);
-        output.set(`offline/upstream-${role}.js`,Buffer.from(`export {${declarations}} from "../assets/${file}";\n`));
+        const declarations=keys.map(key=>{
+          const ref=bindings.exportedReference(kind,key);
+          return `export {${ref.exported} as ${key}} from "../${ref.file}";`;
+        });
+        if(trainerCard&&role==="rules")declarations.push(`export {${cardPurchaseExport(get(rules))} as buyCard} from "../assets/${file}";`);
+        output.set(`offline/upstream-${role}.js`,Buffer.from(declarations.join("\n")+"\n"));
       }
       source = localModesImport + `import * as __OFFLINE_RULES__ from "../offline/upstream-rules.js";import * as __OFFLINE_CONFIG__ from "../offline/upstream-config.js";import * as __OFFLINE_COSMETICS__ from "../offline/upstream-cosmetics.js";const __STANDARD_MANUAL__=new Map();\n`+source;
     }else source = localModesImport + `import * as __OFFLINE_RULES__ from "./${rules}";import * as __OFFLINE_CONFIG__ from "./${config}";import * as __OFFLINE_COSMETICS__ from "./${cosmetics}";const __STANDARD_MANUAL__=new Map();\n` + source;
   }
   if (file === serviceFile && expedition) source = 'import * as __OFFLINE_EXPEDITION__ from "../offline/upstream-expedition.js";\n' + source;
+  if(file===serviceFile&&nativeVersus)source='import * as __OFFLINE_VERSUS__ from "../offline/upstream-versus.js";\n'+source;
   if (file === menus && expeditionPages) source += `\nglobalThis.PokeBonkOpenExpedition=${expeditionPages.entry};\n`;
   if (file === menus && lanRoom) source += `\nglobalThis.PokeBonkOpenLocalRoom=${lanRoom.entry};\n`;
   if (file === menus && lanRoom) source += `\nglobalThis.PokeBonkTrackRoomReturn=${lanRoom.returnEntry};\n`;
   if (file === menus && lanLanding) source += `\nglobalThis.PokeBonkOpenLanHome=${lanLanding.entry};\n`;
+  if(file===menus&&enableExpeditionTeam){
+    const art=directory=>artwork.filter(name=>name.startsWith(`assets/ui/${directory}/`)&&name.endsWith(".png"))
+      .map(name=>path.posix.basename(name,".png"));
+    source='import {createCoopPresentation as __standardCoopPresentation} from "../offline/appearance.js";\n'+source+
+      `\nglobalThis.PokeBonkCoopPresentation=__standardCoopPresentation({avatar:${avatarFormatter.callee.name},title:${titleFormatter.callee.name},pokemonName:${titleFormatter.arguments[1].name},avatars:${JSON.stringify(art("avatars"))},frames:${JSON.stringify(art("frames"))}});\n`;
+  }
   if (file === menus) source += `\nglobalThis.PokeBonkOfflineUI.setScopePalette(${scopeBiomes}.map(map=>({id:map.id,sky:${scopeColor}(map.sky[0]),ground:${scopeColor}(map.ground[1])})));\n`;
   if (file === menus) source += `\nglobalThis.PokeBonkOpenOfflineMailbox=${menuBinding("Pb")};\n`;
   try { parse(source); }

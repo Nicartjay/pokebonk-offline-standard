@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import vm from "node:vm";
 import {readFile} from "node:fs/promises";
+import {projectCoopMember} from "../runtime/appearance.js";
 const source=(await readFile(new URL("../runtime/lan.js",import.meta.url),"utf8"))
   .replace(/^import .*;\s*$/gm,"").replace("export class LocalRoom","class LocalRoom");
 function fixture(){
@@ -15,7 +16,7 @@ function fixture(){
   }};
   const sandbox={
     PokeBonkLAN:{state:()=>structuredClone(state),send:(...args)=>sent.push(args)},
-    PokeBonkNativeApp:app,structuredClone,queueMicrotask,Event,Set,Map,
+    PokeBonkNativeApp:app,structuredClone,queueMicrotask,Event,Set,Map,projectCoopMember,
     document:{addEventListener:(name,listener)=>listeners.set(name,listener),dispatchEvent(){}},
     RunRecovery:class {attach(){}update(){}dispose(){}},
   };

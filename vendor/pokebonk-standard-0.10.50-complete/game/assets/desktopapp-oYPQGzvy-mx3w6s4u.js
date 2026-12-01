@@ -1,0 +1,1 @@
+export{Nt as DESKTOP_APP,Pt as androidAppVersion,Ft as apkUrl,It as desktopAppButton,Lt as offerDesktopApp,Rt as osIcon,zt as showDesktopApp}from"./menus-CaofkM4m-mx3w6s4u.js";
