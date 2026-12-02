@@ -20,12 +20,12 @@ GitHub's **release-publication** environment requires owner/release-maintainer
 approval and permits only `main` and `standard-v*` tags. It needs no private key:
 publication verifies files which were already signed locally.
 
-## 1. Detect website changes, without publishing them
+## 1. Check website changes manually
 
-`check-upstream.yml` runs daily at **09:41 Asia/Manila** (01:41 UTC), or manually.
-It compares the actual website version/build to `standard/accepted.json`, then
-creates/updates one managed tracking issue. It preserves human issue notes and
-fails closed if discovery is unsupported.
+The automatic online-game version-checking workflow has been removed.
+When intentionally reviewing a website update, run `pnpm check:upstream`.
+It compares the website version/build with `standard/accepted.json` and prints
+the result; it does not update GitHub issues unless explicitly run with `--report`.
 
 The checker cannot capture, promote, commit, tag, sign, or publish game code.
 An online update is a review request, not automatically trusted offline code.

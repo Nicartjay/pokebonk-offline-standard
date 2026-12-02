@@ -11,7 +11,7 @@ async function document(file) {
 }
 test("all workflow and action references parse and use immutable official action pins", async () => {
   const files = (await readdir(".github/workflows")).filter(n => n.endsWith(".yml"));
-  assert.equal(files.length, 4);
+  assert.deepEqual(files.sort(), ["build-release.yml", "checks.yml", "publish-release.yml"]);
   for (const name of files) {
     const workflow = await document(`.github/workflows/${name}`);
     assert.equal(workflow.permissions.contents, "read");
@@ -25,15 +25,13 @@ test("all workflow and action references parse and use immutable official action
   for (const step of setup.runs.steps) if (step.uses) assert.match(step.uses, /@[a-f0-9]{40}$/);
   assert.match(setup.runs.steps.at(-1).run, /--frozen-lockfile --ignore-scripts/);
 });
-test("upstream schedule can report an issue but never adapt/sign/publish game code", async () => {
-  const w = await document(".github/workflows/check-upstream.yml");
-  assert.equal(w.on.schedule[0].cron, "41 1 * * *");
-  assert.equal(w.jobs.report.permissions.contents, "read");
-  assert.equal(w.jobs.report.permissions.issues, "write");
-  const commands = w.jobs.report.steps.map(s => s.run ?? "").join("\n");
-  assert.match(commands, /check-upstream\.mjs --report/);
-  assert.doesNotMatch(commands, /publish|assemble-release|capture-candidate|prepare\.mjs|git push/);
-  assert.doesNotMatch(JSON.stringify(w), /secrets\./);
+test("online-game version checking is absent from GitHub workflows", async () => {
+  const files = (await readdir(".github/workflows")).filter(n => n.endsWith(".yml"));
+  assert.equal(files.includes("check-upstream.yml"), false);
+  for (const name of files) {
+    const workflow = await document(`.github/workflows/${name}`);
+    assert.doesNotMatch(JSON.stringify(workflow), /check-upstream\.mjs|check:upstream/, name);
+  }
 });
 test("all installer jobs reuse one prepared payload and cannot publish publicly", async () => {
   const w = await document(".github/workflows/build-release.yml");

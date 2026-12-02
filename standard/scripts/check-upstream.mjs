@@ -1,4 +1,4 @@
-// Same daily checker, separate Standard baseline; no duplicate issue tracker.
+// Manual upstream checker; no scheduled workflow. Issue reporting is opt-in.
 // NEVER capture, promote, tag, sign or publish here.
 import {readFile, appendFile} from "node:fs/promises";
 import {readSnapshotManifest} from "../../scripts/upstream-snapshot.ts";
