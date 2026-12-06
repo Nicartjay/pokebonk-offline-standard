@@ -1,0 +1,1 @@
+export{Ht as DESKTOP_APP,Ut as androidAppVersion,Wt as apkUrl,Gt as desktopAppButton,Kt as offerDesktopApp,qt as osIcon,Jt as showDesktopApp}from"./menus-4GcZnJZs-mxa75nlj.js";

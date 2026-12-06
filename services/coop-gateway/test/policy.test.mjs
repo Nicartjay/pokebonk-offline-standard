@@ -6,13 +6,14 @@ const now = Date.UTC(2026, 10, 24, 12);
 const usage = {scope: "account-shared-realtime-egress", complete: true, bytes: 0, asOf: now,
   periodStart: Date.UTC(2026, 10, 1), periodEnd: Date.UTC(2026, 11, 1)};
 const env = {TURN_MODE: "guarded-payg", TURN_PAYG_RISK_ACCEPTED: "true", TURN_CUTOFF_BYTES: String(POLICY.cutoffBytes)};
-test("both 1.5.0 test builds fit without retiring any of nine deployed identities",()=>{
-  const previous=Array.from({length:9},(_,i)=>`approved-release-build-${i}`);
-  const next=["approved-1.5.0-test-build17","approved-1.5.0-test-build18"];
+test("the 1.6 local and release pair fit without retiring any of twelve deployed identities",()=>{
+  const previous=Array.from({length:12},(_,i)=>`approved-release-build-${i}`);
+  const next=["approved-1.6.0-local-build19","approved-1.6.0-stable-release"];
   const vars={ACCEPTED_BUILD_IDS:JSON.stringify([...previous,...next])};
   for(const identity of [...previous,...next])assert.equal(acceptedBuild(identity,vars),identity);
   assert.throws(()=>acceptedBuild("unapproved-client-build",vars),{status:409,code:"matching_build_required"});
-  const full=[...previous,...next,"approved-future-test-build"];
+  const full=[...previous,...next,...Array.from({length:POLICY.maxAcceptedBuilds-previous.length-next.length},
+    (_,i)=>`approved-future-test-build-${i}`)];
   assert.equal(full.length,POLICY.maxAcceptedBuilds);
   assert.equal(acceptedBuild(full.at(-1),{ACCEPTED_BUILD_IDS:JSON.stringify(full)}),full.at(-1));
   assert.throws(()=>acceptedBuild(next[0],{ACCEPTED_BUILD_IDS:JSON.stringify([...full,"one-build-too-many"])}),

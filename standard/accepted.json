@@ -1,8 +1,8 @@
 {
-  "snapshot": "vendor/pokebonk-standard-0.10.50-complete",
-  "version": "0.10.50",
-  "build": "mx3w6s4u",
-  "digest": "671f11d788f96d280873f91916d0300bf88e1570c1b3cdafb4fb702cfcafbd63",
-  "adapter": "mx3w6s4u",
-  "review": "On December 1, 2026 the owner confirmed the matching Mac ARM/Android build18 was working and explicitly approved committing, pushing and stable publication of 1.5.0. The approved tablet homepage and compact Versus LAN/STUN/TURN layouts retain normal progression and save identity. Build18 (849a509151c6d0e0b1278d310e4582c74cc3ade85e180caafff9a1d6bb0fd32d) passed 103 focused app tests, 33 gateway tests, 39 Android JVM tests, release lint, phone/tablet/desktop layout checks, matching packages and isolated packaged Mac startup/clean close. Production signaling passed native two-peer STUN-only and forced-TURN packet/barrier/return checks on one Mac; older original-engine LAN checks retain their build17 scope. The live gateway preserved all older identities and the normal TURN/voice guards. Final release preparation changes only the changelog release label and committed-source provenance, with an exact payload-difference check required before publication. The signed final digest must be admitted separately; no automatic unlocking, save conversion, credential rotation or billing changes are approved."
+  "snapshot": "vendor/pokebonk-standard-0.11.7-full",
+  "version": "0.11.7",
+  "build": "mxa75nlj",
+  "digest": "3e19877e2384d8d11c8212db4f5d5fed5403fcfecb4f05235e42b80126ca92c1",
+  "adapter": "mxa75nlj",
+  "review": "December 6, 2026: after approving the Season 5 design and receiving the verified local macOS ARM and signed Android builds, the owner explicitly requested: update the gateway admission and release and publish it. Stable v1.6.0 publication and the matching gateway deployment are authorized. Game 0.11.7 includes the original season introduction, updated homepage, daily login rewards, earned Battle Pass and Nursery, and permanently available archived events. The local pass covered 182 focused app checks, 40 Android JVM tests, release lint, all required image references, isolated new-feature/engine checks and both local package identities. Release CI, exact committed-source provenance, all ten distributions, local signing, checksums and signed update metadata remain required. Preserve normal progression, Standard identity, incompatible unfinished runs and all previously deployed gateway identities; expand only bounded admission metadata as needed. Do not restore the automatic upstream workflow, change billing/traffic limits, rotate/upload private credentials, or touch real saves or the running game. Historical owner device/licensing confirmations remain recorded without fabricating new device results."
 }

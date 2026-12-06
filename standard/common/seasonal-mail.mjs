@@ -5,7 +5,7 @@ const reward = (id, name) => Object.freeze({id, name});
 const gift = value => Object.freeze({...value, rewards: Object.freeze(value.rewards)});
 export const SEASONAL_MAIL_POLICY = Object.freeze({
   version: 1,
-  current: "season-4",
+  current: "season-5",
   archiveThrough: 4,
   seasons: Object.freeze([
     Object.freeze({id: "season-1", number: 1, name: "Season 1", closed: true,
@@ -27,10 +27,14 @@ export const SEASONAL_MAIL_POLICY = Object.freeze({
           reward("frame:s3c-3", "Johto Lantern"), reward("frame:s3i-1", "Lord of the Whirlpool"),
           reward("frame:s3i-2", "Crystal Aurora"),
         ]})}),
-    // No Season 4 gift is invented. When actual Season 4 cosmetics are reviewed,
-    // add their gift with eligibility:"archive", even while this season is live.
-    // Participation requirements apply only beyond the approved 1–4 archive.
-    Object.freeze({id: "season-4", number: 4, name: "Season 4", closed: false, gift: null}),
+    Object.freeze({id: "season-4", number: 4, name: "Season 4", closed: true,
+      gift: gift({id: "season-4-archive", title: "A keepsake from the Maximum Forms season",
+        text: "The original Keystone frame and Mega Veteran title are available as Season 4 offline archive gifts. No online ranking is required.",
+        eligibility: "archive", previewFrame: "s4",
+        rewards: [reward("frame:s4", "Keystone"), reward("title:s4", "Mega Veteran")]})}),
+    // Season 5 participation is recorded locally; never invent an unannounced
+    // participation gift or grant this season's earned Battle Pass rewards.
+    Object.freeze({id: "season-5", number: 5, name: "Season 5 · Land, Sea and Sky", closed: false, gift: null}),
   ]),
 });
 

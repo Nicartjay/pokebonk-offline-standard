@@ -1,5 +1,18 @@
 [
   {
+    "version": "1.6.0",
+    "date": "2026-12-06",
+    "status": "Stable release",
+    "upstream": {"version": "0.11.7", "build": "mxa75nlj"},
+    "changes": [
+      "Updated the bundled original client to Season 5: Land, Sea and Sky, including Hoenn starters, Pokémon, maps and current engine changes.",
+      "The original new-season introduction opens once per local profile on the homepage, after initial setup. The homepage includes the Battle Pass, daily reward calendar and Nursery.",
+      "Daily login rewards, Battle Pass XP/rewards, friendship milestones and Nursery actions use the original progression rules and durable local saves.",
+      "Past events stay in Modes: Lavender Tower, Mewtwo Strikes Back and the original Great Expedition event, including their earned Challenge Pass and missions without deadlines.",
+      "Refreshed the offline public Rental-build snapshot and new catalog-backed artwork. Official account, clan, ranked leaderboard and competitive prize services remain excluded."
+    ]
+  },
+  {
     "version": "1.5.0",
     "date": "2026-12-01",
     "status": "Stable release",

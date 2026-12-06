@@ -71,17 +71,27 @@ export function collectCatalogImageReferences(files){
     if(values.length!==1)throw Error("Unsupported artwork data role: "+role);
     return values[0];
   };
-  const assets=single(modules.filter(({source})=>source.includes("slot-move")&&source.includes("data/pokemon.json")),"game catalogs");
+  const assets=single(modules.filter(({source})=>source.includes("data/pokemon.json")),"game catalogs");
   const cosmetics=single(modules.filter(({name,source})=>/^assets\/cosmetics-/.test(name)&&source.includes("grandFrame")),"cosmetic catalogs");
   const expedition=single(modules.filter(({source})=>source.includes("ui/exp/refuge/")&&source.includes("levels")),"Expedition catalogs");
   const dependencies=new Map([["./"+path.posix.basename(assets.name),assets.source]]);
+  // 0.11 separates URL versions, game rules and generated looks. Evaluate
+  // only these data modules in the same host-free VM, following real imports.
+  const splitRules=modules.find(({name,source})=>/^assets\/rules-/.test(name)&&source.includes("rare-candy"));
+  if(splitRules){
+    for(const module of modules.filter(({name})=>/^assets\/(?:assets|rules|looks|math|defineProperty|typenames|mythic|rng)-/.test(name)))
+      dependencies.set("./"+path.posix.basename(module.name),module.source);
+  }
   // 0.10.50 relocates the selected-look catalogs to math, which depends only
   // on the reviewed assets data and locale module for this evaluation.
   const math=modules.find(({name,source})=>/^assets\/math-/.test(name)&&source.includes("look:")&&source.includes("shiny"));
   let mathValues={};
   if(math){mathValues=configContext(math.source,dependencies).values;dependencies.set("./"+path.posix.basename(math.name),math.source);}
   const game={...configContext(assets.source).values,
-    ...Object.fromEntries(Object.entries(mathValues).map(([key,value])=>["math:"+key,value]))};
+    ...Object.fromEntries(Object.entries(mathValues).map(([key,value])=>["math:"+key,value])),
+    ...Object.fromEntries((splitRules?modules.filter(({name})=>/^assets\/(?:rules|looks)-/.test(name)):[])
+      .flatMap(module=>Object.entries(configContext(module.source,dependencies).values)
+        .map(([key,value])=>[module.name+":"+key,value])))};
   const looks=configContext(cosmetics.source,dependencies).values;
   const exp=configContext(expedition.source,dependencies).values;
   const required=new Map(),optional=new Map(),families=new Map();
@@ -123,11 +133,24 @@ export function collectCatalogImageReferences(files){
         }
         walkCosmetics(row);
       }
-    }else if(value&&typeof value==="object")for(const child of Object.values(value))walkCosmetics(child);
+    }else if(value&&typeof value==="object"){
+      if(typeof value.id==="string"&&value.id.startsWith("bg:")&&value.live===true){
+        const id=value.id.slice(3);
+        if(!/^[a-z0-9-]+$/.test(id))throw Error("Unsupported animated banner identity.");
+        add(`assets/ui/banners/${id}-glow.png`,"original animated banner glow layers");
+      }
+      for(const child of Object.values(value))walkCosmetics(child);
+    }
   };
   walkCosmetics(looks);
   walkCosmetics(game);
   const arrays=value=>Object.values(value).filter(Array.isArray);
+  if(splitRules){
+    const chapters=single(arrays(looks).filter(rows=>["sea","land","sky"].every(id=>rows.some(row=>row?.id===id))&&
+      rows.every(row=>Number.isInteger(row.from)&&Number.isInteger(row.to)&&typeof row.color==="string"&&typeof row.deep==="string")),
+    "original Season Pass chapters");
+    for(const row of chapters)add(`assets/ui/pass/ch-${row.id}.png`,"original Season Pass chapter crests");
+  }
   const bagItems=bagItemImageReferences(game,files.has("data/items.json")?JSON.parse(files.get("data/items.json")):{});
   for(const item of bagItems)add(item.name,"Bag and rotating-task reward items");
   const avatars=single(arrays(looks).filter(rows=>rows.length&&rows.some(row=>row?.free===true)&&

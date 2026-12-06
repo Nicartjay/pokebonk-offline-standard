@@ -1,8 +1,21 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {coopMaps,coopSettings,coopSeats,coopConfig,resolveCoopConfig,requireCoopUnlocks,coopModeUnavailable,
+import {readFile} from "node:fs/promises";
+import {COOP_MAPS,coopMaps,coopSettings,coopSeats,coopConfig,resolveCoopConfig,requireCoopUnlocks,coopModeUnavailable,
   coopLoadout,coopDestination,coopRoomMatches,coopGameConfig} from "../common/coop-rules.mjs";
 import {LanLobby} from "../runtime/lan-lobby.js";
+test("Android and desktop accept the same fourteen original Season 5 co-op maps",async()=>{
+  const source=await readFile("standard/android/app/src/main/java/dev/nicartjay/pokebonk/offline/standard/CoopRules.java","utf8");
+  const maps=JSON.parse("["+source.match(/String\[\] MAPS=\{([^}]+)\}/)[1]+"]");
+  assert.deepEqual(maps,[...COOP_MAPS]);
+  assert.equal(maps.length,14);
+  for(const biome of ["mumu","remolino","arborada","arrecipolis"]){
+    assert.ok(coopGameConfig({biome,mode:"standard",tier:2}));
+    assert.deepEqual(coopMaps({[biome]:2}),{forest:0,[biome]:2});
+    assert.deepEqual(requireCoopUnlocks({biome,tier:2},[{maps:{[biome]:2}}]),{biome,tier:2});
+    assert.throws(()=>requireCoopUnlocks({biome,tier:0},[{name:"New player",maps:{forest:0}}]),/unlocked/);
+  }
+});
 test("original room modes resolve while Expedition accepts only its own two destinations",()=>{
   for(const [tier,mode]of[[0,"standard"],[1,"standard"],[2,"standard"],[3,"endless"],[5,"relay"],[6,"mutation"],[7,"bossrush"]]){
     const value=coopConfig({biome:"forest",tier});

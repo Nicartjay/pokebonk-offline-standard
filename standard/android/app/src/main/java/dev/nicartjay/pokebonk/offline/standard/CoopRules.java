@@ -6,7 +6,7 @@ import org.json.JSONObject;
 
 /** Mirrors common/coop-rules.mjs; only reviewed engine rules cross the bridge. */
 final class CoopRules {
-    private static final String[] MAPS={"forest","desert","coast","glacier","canela","cave","encina","iris","plateado","furia"};
+    private static final String[] MAPS={"forest","desert","coast","glacier","canela","cave","encina","iris","plateado","furia","mumu","remolino","arborada","arrecipolis"};
     private static boolean map(String value){return Arrays.asList(MAPS).contains(value);}
     private static boolean integer(Object value,int min,int max){
         return value instanceof Number&&((Number)value).doubleValue()==((Number)value).intValue()&&

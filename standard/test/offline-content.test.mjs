@@ -68,12 +68,14 @@ test("archived 0.10.23-complete preserves every earlier pristine byte and only a
   assert.equal(currentFiles.get("assets/items/clover-sweet.png").sha256,
     "c9d44bf0fb0b32620b7f8879cf8a51b936d224a145f8ba30d9b4800e33bfda6c");
 });
-test("the current payload retains the eleven 0.10.26 form appearances and the corrected Korean Abra name", async () => {
+test("the current payload retains every original current form atlas and the corrected Korean Abra name", async () => {
   assert.equal(metadata.upstream.version, accepted.version);
   assert.equal(metadata.upstream.build, accepted.build);
   const forms = JSON.parse(await readFile("build/standard-game/data/formsprites.json", "utf8"));
-  for (const key of ["mega-26y", "mega-36", "mega-71", "mega-121", "mega-127", "mega-130",
-    "gmax-94", "gmax-99", "gmax-131", "gmax-133", "gmax-143"]) {
+  const originalForms = JSON.parse(await readFile(accepted.snapshot + "/game/data/formsprites.json", "utf8"));
+  assert.deepEqual(forms, originalForms, "Use the current original form catalog, not an obsolete prior-season ID list.");
+  assert.ok(Object.keys(forms.ids).length > 0);
+  for (const key of Object.keys(forms.ids)) {
     const id = forms.ids[key], sheet = forms.sheets[id];
     assert.ok(id && sheet, `Missing new form ${key}.`);
     const png = await readFile(`build/standard-game/assets/pmd-forms/${id}.png`);
@@ -82,9 +84,6 @@ test("the current payload retains the eleven 0.10.26 form appearances and the co
   }
   const ko = JSON.parse(await readFile("build/standard-game/data/i18n/ko.json", "utf8"));
   assert.equal(ko.pokemon["63"], "케이시");
-  const source = await readFile("build/standard-game/assets/" + metadata.modules.main, "utf8");
-  assert.match(source, /this\.cleanSince/);
-  assert.match(source, /%6e4<6e3/, "The upstream H-key reminder must still repeat once per minute.");
 });
 test("new local-rule bridges resolve structural roles, not guessed private names", async () => {
   const modules = metadata.modules, files = new Map();

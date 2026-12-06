@@ -6,7 +6,7 @@ import {readSnapshot} from "../../scripts/upstream-snapshot.ts";
 import {ast, nodesOf, maybeName, literal, one, edits} from "../../scripts/source.ts";
 import {patchSnapshot} from "../adapters/mwv6wzyo.mjs";
 import {patchSnapshot as refresh01036} from "../adapters/mwxeoqzj.mjs";
-import {patchSnapshot as refresh01050} from "../adapters/mx3w6s4u.mjs";
+import {patchSnapshot as refresh0117} from "../adapters/mxa75nlj.mjs";
 import {readRentalSnapshot} from "../scripts/rental-snapshot.mjs";
 import {structuralHash} from "../adapters/expedition.mjs";
 import {validateEnvelope, envelope} from "../common/state.mjs";
@@ -48,20 +48,22 @@ test("0.10.36 retains the local backend after the upstream services split and ke
   assert.match(files.get("assets/" + modules.menus).toString(), /Button transparency|Transparencia de los botones/);
   assert.match(files.get("offline/upstream-rules.js").toString(), /as buyCard/);
 });
-test("0.10.50 pins the complete source/music/rentals and adapts original friendly Versus without renderer networking",async()=>{
-  assert.deepEqual(config.upstream,{version:"0.10.50",build:"mx3w6s4u"});
-  assert.equal(accepted.digest,"671f11d788f96d280873f91916d0300bf88e1570c1b3cdafb4fb702cfcafbd63");
+test("0.11.7 pins the complete Season 5 source/music/rentals and original friendly Versus without renderer networking",async()=>{
+  assert.deepEqual(config.upstream,{version:"0.11.7",build:"mxa75nlj"});
+  assert.equal(accepted.digest,"3e19877e2384d8d11c8212db4f5d5fed5403fcfecb4f05235e42b80126ca92c1");
   const {files:pristine}=await readSnapshot(accepted.snapshot,accepted.digest);
   for(const type of ["ogg","mp3"])assert.ok(pristine.has("assets/music/versus-menu."+type));
-  const {files,modules}=refresh01050(pristine),main=files.get("assets/"+modules.main).toString();
+  const {files,modules}=refresh0117(pristine),main=files.get("assets/"+modules.main).toString();
   const hub=[...files].find(([name,bytes])=>/^assets\/versus-/.test(name)&&bytes.toString().includes("versusHome"))?.[1].toString();
   assert.match(hub,/PokeBonkOfflineUI\.versusHome/);
   assert.match(main,/match\.attachEngine\(this\)/);
   assert.match(files.get("offline/upstream-versus.js").toString(),/as tactics/);
-  assert.match(files.get("offline/upstream-versus.js").toString(),/assets\/math-/);
+  assert.match(files.get("offline/upstream-versus.js").toString(),/as tactics.*assets\/cosmetics-/);
+  assert.match(files.get("offline/upstream-versus.js").toString(),/as roster.*assets\/looks-/);
+  assert.ok(files.has("offline/upstream-features.js"));
   assert.match(files.get("assets/"+modules.menus).toString(),/title:"Survival"/);
   const rentals=await readRentalSnapshot(accepted);
-  assert.equal(rentals.info.source.build,accepted.build);assert.equal(rentals.info.compatibleEntries,1104);
+  assert.equal(rentals.info.source.build,accepted.build);assert.equal(rentals.info.compatibleEntries,1684);
 });
 test("0.10.31 adapter refuses a different upstream build and changed Expedition wanted-loot rules", async () => {
   const files = new Map(snapshot.files);
@@ -154,5 +156,5 @@ test("completed old progress imports, but unfinished old-engine runs are preserv
   const preserved = structuredClone(old);
   assert.throws(() => validateEnvelope(old, config), /Complete it in the previous app version/);
   assert.deepEqual(old, preserved);
-  assert.deepEqual(config.compatibleRunBuilds, ["mx3w6s4u"]);
+  assert.deepEqual(config.compatibleRunBuilds, [accepted.build]);
 });

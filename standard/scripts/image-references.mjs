@@ -3,6 +3,8 @@ import {ast,nodesOf,maybeName,literal} from "../../scripts/source.ts";
 import {COOP_MAPS} from "../common/coop-rules.mjs";
 import {treasureImageReferences} from "./cosmetic-images.mjs";
 import {collectCatalogImageReferences} from "./catalog-image-references.mjs";
+import {nurseryResourcePlan} from "./nursery-resources.mjs";
+import {environmentResourcePlan} from "./environment-resources.mjs";
 const image=/\.(?:png|jpe?g|webp|svg|ico)$/i;
 const roots=["ui/icons","items","ui/types","ui/pings","gear","ui/frames","ui/banners"];
 const strings=node=>node?.type==="ConditionalExpression"?[...strings(node.consequent),...strings(node.alternate)]:
@@ -46,7 +48,7 @@ function assetPath(value,parent){
   const raw=value.split(/[?#]/)[0];if(!image.test(raw))return null;
   let name;
   if(/^\/?assets\//.test(raw))name=raw.replace(/^\//,"");
-  else if(/^(?:ui|items|pmd(?:-forms|-shiny)?|portraits(?:-forms|-shiny)?|front|gear|env|icons)\//.test(raw))name="assets/"+raw;
+  else if(/^(?:ui|items|pmd(?:-forms|-shiny)?|portraits(?:-forms|-shiny)?|front|gear|env|icons|daycare|mythic)\//.test(raw))name="assets/"+raw;
   else if(raw.startsWith("."))name=path.posix.normalize(path.posix.join(path.posix.dirname(parent),raw));
   else return null;
   return name.startsWith("assets/")&&!name.split("/").some(part=>part.startsWith("."))?name:null;
@@ -140,6 +142,11 @@ export function collectImageReferences(files,names=new Set(files.keys())){
     }
   }
   for(const {name,why}of treasureImageReferences(modules))add(name,why);
+  for(const name of nurseryResourcePlan(modules).filter(name=>image.test(name)))
+    add(name,"original Nursery catalog and renderer");
+  if(files.get("index.html")?.toString().includes('content="mxa75nlj"'))
+    for(const name of environmentResourcePlan(modules).required.filter(name=>image.test(name)))
+      add(name,"original environment pack and tiled-ground loader");
   if(files.has("data/pokemon.json")&&files.has("data/sprites.json")){
     const computed=collectCatalogImageReferences(files);
     computedCatalogFamilies=computed.families;
@@ -166,11 +173,13 @@ export function collectImageReferences(files,names=new Set(files.keys())){
   }
   // The accepted game has Kanto/Johto shiny sheets; later generations use the
   // full regular/fallback catalog, not invented shiny-resource filenames.
-  if(sprites)for(let id=1;id<=251;id++){
-    add("assets/pmd-shiny/"+id+".png","Kanto/Johto shiny contract");
-    add("assets/portraits-shiny/"+id+".png","Kanto/Johto shiny portrait contract");
+  const shinyMax=files.get("index.html")?.toString().includes('content="mxa75nlj"')?386:251;
+  if(sprites)for(let id=1;id<=shinyMax;id++){
+    add("assets/pmd-shiny/"+id+".png","reviewed playable-generation shiny contract");
+    add("assets/portraits-shiny/"+id+".png","reviewed playable-generation shiny portrait contract");
   }
-  for(const biome of [...COOP_MAPS,"newisland"])add("assets/ui/maps/"+biome+".webp","co-op map contract");
+  for(const biome of [...COOP_MAPS.filter(id=>shinyMax===386||!["mumu","remolino","arborada","arrecipolis"].includes(id)),"newisland"])
+    add("assets/ui/maps/"+biome+".webp","co-op map contract");
   // Another real use of the same path always wins over its optional border use.
   for(const name of required.keys())optional.delete(name);
   return {required,optional,dimensions,dynamicFamilies:[...dynamic].sort(),iconFactories:factories.size,metadataOnly,computedCatalogFamilies,

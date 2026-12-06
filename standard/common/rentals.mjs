@@ -35,6 +35,7 @@ export function validateRentalSnapshot(value) {
         !object(build)||build.member!==species||!object(plan)||!keys(build.off)||!keys(build.types)||
         !numbers(plan.moves)||!numbers(plan.favs)||!keys(plan.vits)||!keys(plan.fus)||!keys(plan.items)||
         plan.arch!==undefined&&!keys(plan.arch)||
+        plan.rarch!==undefined&&!keys(plan.rarch)||
         plan.relics!==undefined&&!keys(plan.relics)||
         plan.note!==undefined&&!text(plan.note,1000)||
         plan.start!==undefined&&(!Number.isSafeInteger(plan.start)||plan.start<1||plan.start>100000)||

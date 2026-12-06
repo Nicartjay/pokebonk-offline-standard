@@ -1,7 +1,7 @@
 {
   "name": "pokebonk-offline",
   "productName": "PokéBonk Offline",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "private": true,
   "type": "module",
   "description": "Unofficial offline PokéBonk with normal progression.",
@@ -19,6 +19,7 @@
     "dev": "pnpm prepare:game && electron standard/desktop/main.mjs",
     "check:layout": "node standard/scripts/check-layout.mjs",
     "check:content": "node standard/scripts/check-offline-content.mjs",
+    "check:season5": "node standard/scripts/check-season5.mjs",
     "check:expedition": "node standard/scripts/check-expedition.mjs",
     "check:feedback": "node standard/scripts/check-update-feedback.mjs",
     "check:platform": "node standard/scripts/check-platform-fixes.mjs",

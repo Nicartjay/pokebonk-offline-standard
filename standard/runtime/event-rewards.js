@@ -1,5 +1,6 @@
 // Only the bundled event pass and mission definitions can grant rewards.
-// Competitive board/clan prizes and Expedition are deliberately not consulted.
+// Competitive board/clan prizes are deliberately not consulted. The archived
+// Expedition event has separate earned rewards from the permanent mode's pass.
 import {OFFLINE_EVENTS} from "./modes.js";
 
 export const EVENT_POLICY = "local-earned-v1";

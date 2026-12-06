@@ -1,0 +1,1 @@
+export{t as loadModel}from"./models-IZx2w2tx-mxa75nlj.js";

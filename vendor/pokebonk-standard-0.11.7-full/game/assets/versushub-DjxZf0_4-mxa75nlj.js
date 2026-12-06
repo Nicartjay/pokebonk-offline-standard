@@ -1,0 +1,1 @@
+export{a as vsProfileBox}from"./versushub-CTJqKr9W-mxa75nlj.js";

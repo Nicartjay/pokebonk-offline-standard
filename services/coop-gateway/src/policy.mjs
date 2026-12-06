@@ -1,7 +1,9 @@
 import {coopMaps} from "../../../standard/common/coop-rules.mjs";
 import {coopAppearance,versusRoster} from "../../../standard/common/coop-appearance.mjs";
 export const POLICY = Object.freeze({
-  maxPlayers: 4, maxRooms: 8, maxAcceptedBuilds: 12, maxRoomCreatesPerHour:12, roomLifetimeMs: 2 * 60 * 60 * 1000,
+  // Retain the twelve deployed identities plus the 1.6 local/release pair.
+  // This bounds admission metadata only, not rooms, traffic or TURN capacity.
+  maxPlayers: 4, maxRooms: 8, maxAcceptedBuilds: 16, maxRoomCreatesPerHour:12, roomLifetimeMs: 2 * 60 * 60 * 1000,
   maxBodyBytes: 36 * 1024, maxSignalBytes: 32 * 1024,
   maxRoomSignalBytes: 16 * 1024 * 1024, maxMessagesPerMinute: 60,
   credentialTtlSeconds: 300, credentialRotateBeforeMs: 120000,

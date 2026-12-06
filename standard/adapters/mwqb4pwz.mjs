@@ -20,7 +20,7 @@ import {requireSeasonalCatalog,patchSeasonalCosmeticCatalog} from "./seasonal-ma
 import {voiceAudioEdits} from "./voice-audio.mjs";
 import {cardPurchaseExport, patchTrainerCard} from "./trainer-card.mjs";
 
-export function patchSnapshot(input, {bindings, splitServices = false, trainerCard = false, artworkNames = input.keys(),nativeVersus=false} = {}) {
+export function patchSnapshot(input, {bindings, splitServices = false, trainerCard = false, artworkNames = input.keys(),nativeVersus=false,modernFeatures=false} = {}) {
 const artwork=[...artworkNames];
 const output = new Map(input);
 const names = [...input.keys()].filter(name=>name.startsWith("assets/")).map(name=>path.posix.basename(name));
@@ -31,17 +31,20 @@ const main = module(source => source.includes("async signedIn(") && source.inclu
 const bootPath = one([...input.keys()].filter(name=>name.endsWith(".js")&&input.get("index.html").toString().includes(`src="./${name}"`)), "HTML module bootstrap");
 const boot = path.posix.basename(bootPath);
 const menus = module(source=>source.includes("mm-top")&&source.includes("ls-grid scroll"), "menu scene module");
-const rules = one(names.filter(name=>name.startsWith("buildshare-")&&name.endsWith(".js")), "progression rules module");
-const config = module(source=>source.includes("slot-move")&&source.includes("data/pokemon.json"), "game catalogs");
+const rules = one(names.filter(name=>name.startsWith(modernFeatures?"buildplan-":"buildshare-")&&name.endsWith(".js")), "progression rules module");
+const config = modernFeatures?one(names.filter(name=>name.startsWith("rules-")&&name.endsWith(".js")),"split game rules"):
+  module(source=>source.includes("slot-move")&&source.includes("data/pokemon.json"), "game catalogs");
 const cosmetics = one(names.filter(name=>name.startsWith("cosmetics-")&&name.endsWith(".js")), "cosmetics module");
 const training = module(source=>source.includes("as trainingSetup"), "training setup");
 const parse = source => parseJS(source, { ecmaVersion: "latest", sourceType: "module" });
-const enableExpedition = ["mwsewi0r", "mwv6wzyo", "mwxeoqzj","mx3w6s4u"].some(build =>
+const enableExpedition = ["mwsewi0r", "mwv6wzyo", "mwxeoqzj","mx3w6s4u","mxa75nlj"].some(build =>
   input.get("index.html").toString().includes(`content="${build}"`));
 const expedition = enableExpedition ? expeditionContract(input) : null;
-const enableExpeditionTeam=["mwv6wzyo","mwxeoqzj","mx3w6s4u"].some(build =>
+const enableExpeditionTeam=["mwv6wzyo","mwxeoqzj","mx3w6s4u","mxa75nlj"].some(build =>
   input.get("index.html").toString().includes(`content="${build}"`));
-if(enableExpeditionTeam)requireSeasonalCatalog(get(config),get(cosmetics));
+if(enableExpeditionTeam)requireSeasonalCatalog(modernFeatures?
+  get(module(source=>source.includes("maxDex:")&&source.includes("nextDex:"),"season content gate")):get(config),get(cosmetics),
+  {season:modernFeatures?5:4,archiveThrough:modernFeatures?4:3});
 const expeditionTeam=enableExpeditionTeam?module(source=>source.includes("xt-entry")&&source.includes("xt-slots")&&source.includes("exb-team-room"),
   "original Expedition team UI"):null;
 const edits = new Map();
@@ -88,12 +91,18 @@ if(enableExpeditionTeam){
 if(enableExpedition){
   const {run}=requireCoopRecoveryContract(mainTree);
   const constructor=one(run.body.body.filter(method=>maybeName(method.key)==="constructor"),"game run constructor");
-  const rush=one(nodesOf(constructor,"AssignmentExpression",node=>maybeName(node.left.property)==="rush"&&
-    node.right.type==="NewExpression"),"weekly co-op boss rotation");
-  const clock=rush.right.arguments[1];
-  if(clock?.type!=="CallExpression"||maybeName(clock.callee.property)!=="now")
-    throw Error("Unsupported upstream: weekly boss-rotation clock.");
-  add(main,clock,`(this.meta.ticket?.lan&&Number.isSafeInteger(this.meta.ticket.coopRulesAt)?this.meta.ticket.coopRulesAt:${sourceMain.slice(clock.start,clock.end)})`);
+  const rushes=nodesOf(constructor,"AssignmentExpression",node=>maybeName(node.left.property)==="rush"&&
+    node.right.type==="NewExpression");
+  if(rushes.length!==(modernFeatures?2:1))throw Error("Unsupported weekly boss-rotation constructors.");
+  for(const rush of rushes){
+    const clock=rush.right.arguments[1];
+    const originalClock=clock?.type==="CallExpression"&&maybeName(clock.callee.property)==="now";
+    const ticketClock=modernFeatures&&clock?.type==="LogicalExpression"&&clock.operator==="??"&&
+      maybeName(clock.left?.expression?.property)==="now"&&clock.right?.type==="CallExpression"&&
+      maybeName(clock.right.callee.property)==="now";
+    if(!originalClock&&!ticketClock)throw Error("Unsupported upstream: weekly boss-rotation clock.");
+    add(main,clock,`(this.meta.ticket?.lan&&Number.isSafeInteger(this.meta.ticket.coopRulesAt)?this.meta.ticket.coopRulesAt:${sourceMain.slice(clock.start,clock.end)})`);
+  }
 }
 const serviceFile=splitServices?module(source=>source.includes("https://api.pokebonk.com")&&
   source.includes("`pb.liveBeat`")&&source.includes("`pb.pending`"),"split client services"):main;
@@ -132,7 +141,7 @@ add(main,hudLook,sourceMain.slice(hudLook.start,hudLook.value.body.start+1)+
   hudTail);
 
 add(serviceFile, factory, `function ${factory.id.name}(data){
-  const backend=new globalThis.PokeBonkOfflineBackend({data,rules:__OFFLINE_RULES__,config:__OFFLINE_CONFIG__,cosmetics:__OFFLINE_COSMETICS__,modes:__OFFLINE_MODES__,${enableExpedition ? "expedition:__OFFLINE_EXPEDITION__," : ""}${nativeVersus?"versusRules:__OFFLINE_VERSUS__,":""}});
+  const backend=new globalThis.PokeBonkOfflineBackend({data,rules:__OFFLINE_RULES__,config:__OFFLINE_CONFIG__,cosmetics:__OFFLINE_COSMETICS__,modes:__OFFLINE_MODES__,${enableExpedition ? "expedition:__OFFLINE_EXPEDITION__," : ""}${nativeVersus?"versusRules:__OFFLINE_VERSUS__,":""}${modernFeatures?"featureRules:__OFFLINE_FEATURES__,":""}});
   backend[${JSON.stringify(heartbeatName)}]=(...args)=>backend.checkpoint(...args);return backend
 }`);
 add(serviceFile, backendDefinition, "class {}");
@@ -252,9 +261,15 @@ for (const node of mainTree.body) {
 }
 
 let checkpointHooks = 0;
-const manualWriter = one(nodesOf(servicesTree,"FunctionDeclaration",fn=>fn.async&&sourceServices.slice(fn.start,fn.end).includes("save:r,hash:i")), "manual snapshot writer");
-const cacheCall = one(nodesOf(manualWriter,"CallExpression",n=>n.callee.type==="MemberExpression"&&maybeName(n.callee.property)==="setItem"),"manual snapshot cache");
-const cacheKey = cacheCall.arguments[0].callee.name;
+const manualWriter = one(nodesOf(servicesTree,"FunctionDeclaration",fn=>fn.async&&fn.params.length===3&&
+  nodesOf(fn,"CallExpression",node=>node.callee.type==="MemberExpression"&&
+    maybeName(node.callee.object)==="JSON"&&maybeName(node.callee.property)==="stringify"&&
+    maybeName(node.arguments[0])===maybeName(fn.params[2])).length===1), "manual snapshot writer");
+const cacheCall = one(nodesOf(manualWriter,"CallExpression",n=>modernFeatures?
+  n.arguments.length===4&&n.arguments[2]?.type==="CallExpression"&&
+    n.arguments[3]?.type==="CallExpression"&&maybeName(n.arguments[3].callee.property)==="stringify":
+  n.callee.type==="MemberExpression"&&maybeName(n.callee.property)==="setItem"),"manual snapshot cache");
+const cacheKey = cacheCall.arguments[modernFeatures?2:0].callee.name;
 const digestName = one(nodesOf(manualWriter,"AwaitExpression"),"snapshot digest").argument.callee.name;
 for(const fn of nodesOf(servicesTree,"FunctionDeclaration")){
   const source=sourceServices.slice(fn.start,fn.end);
@@ -268,7 +283,11 @@ for(const fn of nodesOf(servicesTree,"FunctionDeclaration")){
       return __hash
     }`);
     checkpointHooks++;
-  } else if(fn.async&&source.includes("save:n,hash:r}")&&source.includes("localStorage.setItem")){
+  } else if(fn.async&&fn.params.length===3&&nodesOf(fn,"ObjectExpression",node=>
+    ["ticket","save","hash"].every(key=>node.properties.some(property=>maybeName(property.key)===key))&&
+    !node.properties.some(property=>maybeName(property.key)==="at")&&
+    node.properties.some(property=>maybeName(property.key)==="save"&&
+      maybeName(property.value)===maybeName(fn.params[2]))).length===1){
     const [user,ticket,text]=fn.params.map(p=>p.name);
     add(serviceFile,fn,`async function ${fn.id.name}(${user},${ticket},${text}){
       const __hash=await ${digestName}(${text});
@@ -313,8 +332,9 @@ for (const node of parse(sourceBoot).body) {
 
 const offlineMenu = `function Lw(e){
   let t=e.meta,n=t.profile;
+  ${modernFeatures?'if(globalThis.PokeBonkLatestHome.starter(e)){document.documentElement.dataset.standardReady="true";return}':`
   if(!n.starter){zw(e);document.documentElement.dataset.standardReady="true";return}
-  if(!n.starterJ&&zc.every(Xt)){zw(e,true);document.documentElement.dataset.standardReady="true";return}
+  if(!n.starterJ&&zc.every(Xt)){zw(e,true);document.documentElement.dataset.standardReady="true";return}`}
   e.menuScene?.setBiome(n.lastBiome);e.menuScene?.setView("main");Yx(null);
   const buttons=[];
   let selected=0;
@@ -340,22 +360,24 @@ const offlineMenu = `function Lw(e){
   const coop=${enableExpedition ? 'item("endless coop offline-lan-entry",Z("friends",40),"Co-op","With friends","#1fa86a",()=>globalThis.PokeBonkOfflineUI.localCoop())' : "null"};
   if(coop)coop.title="Co-op: five modes with up to three friends over LAN or optional Internet connections";
   const hub=localModeHub(item,()=>localModeOptions(e));
-  hub.querySelector(".mm-tx b").textContent="Modes";hub.querySelector(".mm-tx small").textContent="${nativeVersus?5:4} modes";
+  hub.querySelector(".mm-tx b").textContent="Modes";hub.querySelector(".mm-tx small").textContent="${modernFeatures?7:nativeVersus?5:4} modes";
   hub.setAttribute("aria-label","Game modes");
   const modes=q("div",{class:"mm-modes"},play,coop?q("div",{class:"mm-pair${nativeVersus?" offline-versus-pair":""}"},endless,coop):endless,hub);
+  ${modernFeatures?'const pass=globalThis.PokeBonkLatestHome.pass(e,item);const nursery=globalThis.PokeBonkLatestHome.daycare(e,item);const login=globalThis.PokeBonkLatestHome.daily(e,()=>Lw(e));':`
   const event=item("event",Z("rush-trophy",40),"Mewtwo Strikes Back","Event challenge","#8a3aff",()=>localEventView(e,"rush26"));
   event.style.setProperty("--ev-img",'url("assets/ui/events/rush-card.jpg")');
-  event.title="Boss Rush · earned pass rewards and missions · no deadline";
+  event.title="Boss Rush · earned pass rewards and missions · no deadline";`}
   const claimed=n.daily.claimed.slice(0,3).filter(Boolean).length;
   const ready=t.tasksReady();
   const tasks=item("tasks",K("great-ball"),"Tasks",ready?String(ready)+" ready":"Daily & weekly","#f2a516",()=>YT(e),ready);
   tasks.querySelector(".mm-tx b").after(q("span",{class:"mm-pips","aria-label":String(claimed)+" of 3 daily tasks claimed"},
     ...[0,1,2].map(index=>q("i",{class:index<claimed?"on":""}))));
-  const today=q("div",{class:"mm-today"},event,tasks);
+  const today=q("div",{class:"mm-today"},${modernFeatures?'':'event,'}tasks);
   const tiles=q("div",{class:"mm-tiles"},
     item("tile",K("ultra-ball"),${enableExpeditionTeam ? '"Pokédex+"' : '"Pokédex"'},seen+"/"+total,"var(--blue)",()=>OT(e)),
     item("tile",K("rare-candy"),"Lab",U(n.stardust)+" dust","var(--purple)",()=>VT(e)),
     item("tile",K("star-piece"),"Achievements",String(Object.keys(n.quests).length)+" earned","var(--orange)",()=>XT(e),t.claimable()),
+    ${modernFeatures?'nursery,':''}
     item("tile",K("tm-case"),"Builds","Plan a build","#1fb7a6",()=>jm(e)));
   const equippedTitle=n.title?localTrainerTitle(n.title,localTitlePokemonName):"";
   const offlineTag=localOfflineClanTag("[OFF]");
@@ -371,6 +393,7 @@ const offlineMenu = `function Lw(e){
       equippedTitle?q("small",{class:"tr-title",title:equippedTitle},equippedTitle):null),
     q("div",{class:"tr-cur"},q("span",{class:"currency"},Z("stardust",24),U(n.stardust)),q("span",{class:"currency bonk"},Z("bonk",24),U(n.bonk??0)),
       q("span",{class:"currency tr-playable",title:"Pokémon available in Play","aria-label":usable+" of "+localPlayableCatalog.length+" usable Pokémon"},K("poke-ball"),usable+"/"+localPlayableCatalog.length)),
+    ${modernFeatures?'login,':''}
     q("button",{class:"tr-mail offline-mail-entry"+(mailbox.unread?" new":""),title:"Mailbox · "+mailbox.ready+" gifts ready",
       "aria-label":"Mailbox"+(mailbox.unread?" · "+mailbox.unread+" unread messages":""),onclick:()=>Pb(e)},
       Z("mail",24),mailbox.unread?q("span",{class:"mm-badge"},String(mailbox.unread)):null),
@@ -382,9 +405,9 @@ const offlineMenu = `function Lw(e){
     item("mini round bug offline-report-entry",Z("bug",26),"Report a bug","","var(--ink-2)",()=>globalThis.PokeBonkOfflineUI.reportBug(e)));
   small.querySelector(".offline-report-entry").setAttribute("aria-label","Report a bug");
   small.querySelector(".offline-report-entry").title="Report a bug on GitHub";
-  UC(e,"mm offline-menu",q("div",{class:"mm-top"},
-      q("div",{class:"offline-top-tools"},ph(),ge()?Pw():null,FC(e),WT(e)),trainer),
-    q("div",{class:"mm-layout"},q("div",{class:"mm-left"},XC("hero"),q("nav",{class:"mm-nav"},modes,today,tiles,small)),
+  UC(e,"mm offline-menu${modernFeatures?' offline-season5':''}",q("div",{class:"mm-top"},
+      q("div",{class:"offline-top-tools"},ph(),${modernFeatures?'Pw()':'ge()?Pw():null'},FC(e),WT(e)),trainer),
+    q("div",{class:"mm-layout"},q("div",{class:"mm-left"},XC("hero"),q("nav",{class:"mm-nav"},modes,${modernFeatures?'pass?q("div",{class:"mm-pass"},pass):null,':''}today,tiles,small)),
       globalThis.PokeBonkOfflineUI.recordsPanel(e)),
     q("div",{class:"mm-foot"},q("span",{},"Unofficial fan game · saved on this device"),
       q("div",{class:"offline-credit-links"},
@@ -398,6 +421,7 @@ const offlineMenu = `function Lw(e){
     else if(event.key==="Enter"||event.key===" "){buttons[selected].click();event.preventDefault()}
   });
   globalThis.PokeBonkOfflineUI.firstVisit(e,options=>OC(t,options));
+  ${modernFeatures?'globalThis.PokeBonkLatestHome.schedule(e,()=>Lw(e));':''}
 }`;
 
 const sourceMenus = get(menus);
@@ -427,6 +451,12 @@ for(const [role, marker] of Object.entries({
   let matches=declarations.filter(n=>["gg","Nw"].includes(role)
     ?sourceMenus.slice(n.start,n.end).includes(marker)
     :nodesOf(n,"Literal").concat(nodesOf(n,"TemplateLiteral")).some(value=>literal(value)===marker));
+  if(role==="sC")matches=declarations.filter(node=>node.params.length===1&&
+    nodesOf(node,"MemberExpression",value=>maybeName(value.property)==="played").length>0&&
+    nodesOf(node,"MemberExpression",value=>maybeName(value.property)==="runs").length>0&&
+    nodesOf(node,"CallExpression",call=>maybeName(call.callee.property)==="setTimeout").length>0&&
+    [...nodesOf(node,"Literal"),...nodesOf(node,"TemplateLiteral")].some(value=>
+      typeof literal(value)==="string"&&literal(value).includes(".season-modal")));
   if(role==="Ng") matches=matches.filter(n=>!sourceMenus.slice(n.start,n.end).includes("desktopapp-"));
   if(role==="Pw") matches=matches.filter(n=>sourceMenus.slice(n.start,n.end).includes("fullscreenchange"));
   roleActual.set(role,one(matches,`Standard ${role} structural role`).id.name);
@@ -561,8 +591,10 @@ for (const node of parse(sourceMenus).body) {
         sub:"Four Pokémon · one at a time",desc:"Recruit your League and swap during the run",action:()=>mT(e,"relay")},
       {id:"mutation",icon:()=>Z(mutation.icon,50),title:mutation.name,color:mutation.color,chip:"DAILY",
         sub:"Daily Mutation",desc:"Daily rules · local rewards",action:()=>localMutationView(e)},
-      {id:"tower",icon:()=>Z("torre",50),title:"Lavender Tower",color:"#9a6aff",chip:"EVENT",
+      {id:"tower",icon:()=>Z("torre",50),title:"Lavender Tower",color:"#9a6aff",chip:${modernFeatures?'"PAST EVENT"':'"EVENT"'},
         sub:"Climb the tower",desc:"Earn Candles, pass rewards and missions",action:()=>localEventView(e,"halloween26")},
+      ${modernFeatures?'{id:"bossrush",icon:()=>Z("rush-trophy",50),title:"Mewtwo Strikes Back",color:"#8a3aff",chip:"PAST EVENT",sub:"Boss Rush · no deadline",desc:"Original challenge, pass and missions",action:()=>localEventView(e,"rush26")},':""}
+      ${modernFeatures?'{id:"expedition-event",icon:()=>Z("exp-seal",50),title:"Expedition 2026",color:"#1f9a6a",chip:"PAST EVENT",sub:"Seals · Pass & missions",desc:"Original event rewards · no deadline",action:()=>localEventView(e,"expedicion26")},':""}
       {id:"expedition",icon:()=>Z("exp-bag",50),title:"The Great Expedition",color:"#1f9a6a",chip:${enableExpeditionTeam?'"SOLO / CO-OP"':enableExpedition ? '"SOLO"' : '"PREVIEW"'},
         sub:${enableExpeditionTeam?'"Solo or with friends"':'"Solo loot & extraction"'},desc:${enableExpedition ? '"Keep the loot you extract"' : '"Offline adaptation in progress"'},action:()=>${enableExpedition ?
           "globalThis.PokeBonkOpenExpedition(e)" : 'globalThis.PokeBonkOfflineUI.expeditionPreview(e,{mount:content=>UC(e,"dim ex exp3d exb offline-expedition",content)})'}}
@@ -797,7 +829,7 @@ for (const file of names.filter(name => name.endsWith(".js"))) {
   if(file===expeditionTeam)source=patchExpeditionTeam(source);
   if(trainerCard&&/^cardcustom-/.test(file))source=patchTrainerCard(source);
   if(enableExpeditionTeam&&!trainerCard&&file===cosmetics)source=patchImportedIdentityCosmetics(source);
-  if(enableExpeditionTeam&&file===cosmetics)source=patchSeasonalCosmeticCatalog(source);
+  if(enableExpeditionTeam&&file===cosmetics)source=patchSeasonalCosmeticCatalog(source,{archiveThrough:modernFeatures?4:3});
   if(enableExpeditionTeam&&!trainerCard&&/^dom-/.test(file))source=patchAnimatedTrainerAvatar(source);
   try { source = withoutExternalDestinations(source); }
   catch(error){throw new Error(`Invalid offline rewrite in ${file}: ${error.message}`,{cause:error});}
@@ -823,6 +855,7 @@ for (const file of names.filter(name => name.endsWith(".js"))) {
   }
   if (file === serviceFile && expedition) source = 'import * as __OFFLINE_EXPEDITION__ from "../offline/upstream-expedition.js";\n' + source;
   if(file===serviceFile&&nativeVersus)source='import * as __OFFLINE_VERSUS__ from "../offline/upstream-versus.js";\n'+source;
+  if(file===serviceFile&&modernFeatures)source='import * as __OFFLINE_FEATURES__ from "../offline/upstream-features.js";\n'+source;
   if (file === menus && expeditionPages) source += `\nglobalThis.PokeBonkOpenExpedition=${expeditionPages.entry};\n`;
   if (file === menus && lanRoom) source += `\nglobalThis.PokeBonkOpenLocalRoom=${lanRoom.entry};\n`;
   if (file === menus && lanRoom) source += `\nglobalThis.PokeBonkTrackRoomReturn=${lanRoom.returnEntry};\n`;

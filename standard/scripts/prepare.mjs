@@ -9,6 +9,7 @@ import {patchSnapshot as patch01026} from "../adapters/mwsewi0r.mjs";
 import {patchSnapshot as patch01031} from "../adapters/mwv6wzyo.mjs";
 import {patchSnapshot as patch01036} from "../adapters/mwxeoqzj.mjs";
 import {patchSnapshot as patch01050} from "../adapters/mx3w6s4u.mjs";
+import {patchSnapshot as patch0117} from "../adapters/mxa75nlj.mjs";
 import {isMain} from "../../scripts/is-main.mjs";
 import {addReviewedImages} from "./asset-additions.mjs";
 import {collectImageReferences} from "./image-references.mjs";
@@ -29,6 +30,7 @@ export async function prepare({write=true}={}) {
     mwv6wzyo: {version: "0.10.31", digest: "4e20fcc6612cd5c2e3e010f45136bd5e1710be74aa9975d0741d0783ffb0f7d5", patch: patch01031},
     mwxeoqzj: {version: "0.10.36", digest: "1e9733726a187b9f1fc5b58a7b4d5b638d965e30df789657978454dda4402a6f", patch: patch01036},
     mx3w6s4u: {version:"0.10.50",digest:"671f11d788f96d280873f91916d0300bf88e1570c1b3cdafb4fb702cfcafbd63",patch:patch01050},
+    mxa75nlj: {version:"0.11.7",digest:"3e19877e2384d8d11c8212db4f5d5fed5403fcfecb4f05235e42b80126ca92c1",patch:patch0117},
   };
   const reviewed = Object.hasOwn(adapters, accepted.build) ? adapters[accepted.build] : null;
   if (accepted.build !== config.upstream.build || accepted.version !== config.upstream.version ||
@@ -43,6 +45,11 @@ export async function prepare({write=true}={}) {
       eventResources.required.some(name => !pristine.has(name))) throw new Error("Missing reviewed offline event resources; preparation stopped.");
   const {files, modules, changed} = reviewed.patch(pristine);
   const additionalImages=await addReviewedImages(files,accepted.build);
+  if(accepted.build==="mxa75nlj"){
+    const resources=JSON.parse(await readFile("standard/resource-contracts/mxa75nlj.json","utf8"));
+    if(resources.reviewedBuild!==accepted.build||resources.required.some(name=>!files.has(name)))
+      throw Error("The Season 5 capture and verified supplement are missing required offline resources.");
+  }
   const rentals=await readRentalSnapshot(accepted);
   files.set("offline/rentals/catalog.json",rentals.bytes);
   for (const name of ["versus.js","versus-ui.js","voice-ui.js", "voice-audio.js", "voice-rtc.js", "voice.css", "seasonal-mail-ui.js", "seasonal-mail.css", "appearance.js", "appearance.css", "expedition-ledger.js", "expedition-team.js", "backend.js", "rentals.js", "expedition.js", "event-rewards.js", "guard.js", "ui.js", "cloud-ui.js", "cloud.css", "cloud-broker.js", "cloud-broker.html", "graphics.js", "boss-hud.js", "boss-hud.css", "dropdown.js", "lan.js", "run-recovery.js", "lan-lobby.js", "lan-ui.js", "lan.css", "lan-rtc.js", "lan-session.js", "lan-broker.js", "lan-broker.html", "internet-broker.js", "internet-rtc.js", "stun-first.js", "startup.js", "modes.js", "records.js", "android-ui.js", "android-text.js", "transport.js", "offline.css", "home.css", "entry.js"]) {
@@ -99,7 +106,7 @@ ${css.map(name => `<link rel="stylesheet" href="/${name}">`).join("\n")}
   if(write&&imageContract.missing.length)throw Error("Unbundled required images: "+imageContract.missing.slice(0,30).join(", "));
   const metadata = {edition: "standard", applicationId: config.applicationId, appVersion: config.version,
     saveSchema: config.saveSchema, upstream: config.upstream, pristineDigest: manifest.digest, sourceCommit,
-    modes: ["standard", "endless", "relay", "training", "mutation", "bossrush", "tower", ...(modules.backendExpedition ? ["expedition"] : []),...(accepted.build==="mx3w6s4u"?["versus"]:[])],
+    modes: ["standard", "endless", "relay", "training", "mutation", "bossrush", "tower", ...(modules.backendExpedition ? ["expedition"] : []),...(["mx3w6s4u","mxa75nlj"].includes(accepted.build)?["versus"]:[])],
     ...(modules.backendExpedition ? {expeditionPolicy: "local-expedition-v1"} : {}),
     ...(modules.backendExpedition ? {coop: {status: config.internetCoop?.enabled?"internet-test":"lan-experimental",
       targetPlayers: {min: 2, max: 4},networkingEnabled: true, policy:"native-coop-v2",

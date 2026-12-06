@@ -32,9 +32,13 @@ export function patchNativeVersus(files) {
   let patched=edits(hub,[{...owner,text:replacement}]);
   // The final guide chapter is the public ranked service, not a friendly rule.
   const guide=one(hubTree.body.filter(node=>node.type==="FunctionDeclaration"&&has(node,"Sube por las medallas")),"Versus guide data");
-  const guideArray=one(nodesOf(guide,"ArrayExpression",node=>node.elements.some(row=>has(row,"Sube por las medallas"))&&node.elements.length===8),"Versus guide chapters");
+  const guideArray=one(nodesOf(guide,"ArrayExpression",node=>node.elements.some(row=>has(row,"Sube por las medallas"))&&
+    [8,9].includes(node.elements.length)),"Versus guide chapters");
+  if(guideArray.elements.length===9&&!guideArray.elements.some(row=>has(row,"Un torneo cada semana, con copa")))
+    throw Error("Review the added Versus guide chapter.");
   const guideText=hub.slice(guide.start,guide.end);
-  const filtered=guideArray.elements.filter(row=>!has(row,"Sube por las medallas"));
+  const filtered=guideArray.elements.filter(row=>!has(row,"Sube por las medallas")&&
+    !has(row,"Un torneo cada semana, con copa"));
   const changedGuide=edits(guideText,[{start:guideArray.start-guide.start,end:guideArray.end-guide.start,
     text:"["+filtered.map(row=>hub.slice(row.start,row.end)).join(",")+"]"}]);
   const after=ast(patched),guideNow=one(after.body.filter(node=>node.type==="FunctionDeclaration"&&node.id.name===guide.id.name),"offline guide function");
@@ -133,7 +137,14 @@ export function patchNativeVersus(files) {
     ["acceptS","banS","pickS","hardCap","lives","bans"].every(key=>prop(node.init,key))),"original Versus rule constants");
   const tactics=one(vars.filter(node=>node.init?.type==="ArrayExpression"&&
     ["main","minor","frag"].every(kind=>node.init.elements.some(row=>literal(prop(row,"kind"))===kind))),"original tactics catalog");
-  const mapsExport=one(nodesOf(cosTree,"ExportSpecifier",node=>maybeName(node.exported)==="ht"),"original Versus destination catalog");
+  const maps=one(vars.filter(node=>node.init?.type==="ArrowFunctionExpression"&&node.init.params.length===0&&
+    maybeName(node.init.body?.callee?.property)==="filter"&&
+    nodesOf(node.init,"CallExpression",call=>maybeName(call.callee.property)==="flatMap"&&
+      call.arguments[0]?.type==="ArrowFunctionExpression"&&
+      maybeName(call.arguments[0].body?.property)==="maps").length===1),
+  "original Versus destination catalog");
+  const mapsExport=one(nodesOf(cosTree,"ExportSpecifier",node=>maybeName(node.local)===maybeName(maps.id)),
+    "Versus destination export");
   const rosterFilter=one(nodesOf(flowTree,"CallExpression",node=>maybeName(node.callee.property)==="filter"&&
     node.arguments[0]?.body?.type==="CallExpression"&&maybeName(node.arguments[0].body.callee.property)==="has"),"draft playable roster");
   const rosterLocal=maybeName(rosterFilter.arguments[0].body.callee.object);

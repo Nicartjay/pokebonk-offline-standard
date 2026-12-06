@@ -1,11 +1,180 @@
 {
   "schemaVersion": 1,
   "origin": "https://pokebonk.com",
-  "reviewedBuild": "mx3w6s4u",
-  "reason": "Original status, Bag/task reward, collection and Treasures artwork omitted from captures, explicitly recorded aliases for upstream-missing look frames, and a reviewed 0.10.35 animated trainer-avatar visual backport.",
-  "files": [],
-  "purpose": "Keep reviewed status, cosmetic, collection and Bag/task reward artwork offline, without modifying pristine vendor snapshots. Confirmed cosmetic 404 aliases remain explicitly documented.",
-  "capturedAt": "2026-11-25T00:06:08.390Z",
+  "reviewedBuild": "mxa75nlj",
+  "reason": "Original catalog-backed Season 5 animated banner glows, Season Pass chapter crests and Nursery berry/Pokocho/helper icons, plus explicitly recorded earlier upstream-missing look-frame aliases.",
+  "files": [
+    {
+      "name": "assets/ui/banners/bp-aurora-glow.png",
+      "source": "https://pokebonk.com/assets/ui/banners/bp-aurora-glow.png",
+      "bytes": 116716,
+      "sha256": "9b44fb4234ee83a2188793378e16f86f35cce30efa82d987fa40713bdf66902d"
+    },
+    {
+      "name": "assets/ui/banners/bp-deep-glow.png",
+      "source": "https://pokebonk.com/assets/ui/banners/bp-deep-glow.png",
+      "bytes": 125912,
+      "sha256": "dab8d1149099058eb04b6a50d1695a93917037029766945cbf88f56d7a3efa57"
+    },
+    {
+      "name": "assets/ui/banners/bp-magma-glow.png",
+      "source": "https://pokebonk.com/assets/ui/banners/bp-magma-glow.png",
+      "bytes": 108395,
+      "sha256": "7a0e01f2a1619a68a371d82a6d2ce06c692ff906a08a1cc27be6aa78faf13c24"
+    },
+    {
+      "name": "assets/ui/banners/dl-harbor-glow.png",
+      "source": "https://pokebonk.com/assets/ui/banners/dl-harbor-glow.png",
+      "bytes": 89202,
+      "sha256": "7f894009a184c1a0fbfcbd85cf328accc95afb13fd7db3164423909b92cd7a15"
+    },
+    {
+      "name": "assets/ui/banners/lz-fireflies-glow.png",
+      "source": "https://pokebonk.com/assets/ui/banners/lz-fireflies-glow.png",
+      "bytes": 57633,
+      "sha256": "6af9a8312999c78dc1fad40894795ef7fcad329dde0a1c8050eee0c9f92b139d"
+    },
+    {
+      "name": "assets/ui/banners/s5c-hall-glow.png",
+      "source": "https://pokebonk.com/assets/ui/banners/s5c-hall-glow.png",
+      "bytes": 136577,
+      "sha256": "7c9f06121d5f50fe8259477703c30b7076b323271f6e7948de3692c5e372a5a1"
+    },
+    {
+      "name": "assets/ui/banners/vp-arena-glow.png",
+      "source": "https://pokebonk.com/assets/ui/banners/vp-arena-glow.png",
+      "bytes": 146153,
+      "sha256": "7244d4708078a9ee67f2d0ff2b21ae33463d1b66ff02d5d5a75a26b1cb561adc"
+    },
+    {
+      "name": "assets/ui/banners/vp-rift-glow.png",
+      "source": "https://pokebonk.com/assets/ui/banners/vp-rift-glow.png",
+      "bytes": 64893,
+      "sha256": "5464b2c18f0ee75fe0cbfb906e9e5872b3ef5d73b03e0bc7a0b53bc67a2f917e"
+    },
+    {
+      "name": "assets/ui/banners/vp-summit-glow.png",
+      "source": "https://pokebonk.com/assets/ui/banners/vp-summit-glow.png",
+      "bytes": 124115,
+      "sha256": "795396e332195b53d925ef2b4ecc2ea4b9cee2e49aadacd3000f0ab1eb3f609e"
+    },
+    {
+      "name": "assets/ui/icons/dc-job-c.png",
+      "source": "https://pokebonk.com/assets/ui/icons/dc-job-c.png",
+      "bytes": 5190,
+      "sha256": "0b95cfdbd05f4dd31c58961b1926f867ad56b9e2b22b21a52656f0bac93fac1d"
+    },
+    {
+      "name": "assets/ui/icons/dc-job-j.png",
+      "source": "https://pokebonk.com/assets/ui/icons/dc-job-j.png",
+      "bytes": 5889,
+      "sha256": "df6115283ff983e6ca5e5ab95d1ddab00d3ed23731f219dbc7c802f136f8e76a"
+    },
+    {
+      "name": "assets/ui/icons/dc-job-k.png",
+      "source": "https://pokebonk.com/assets/ui/icons/dc-job-k.png",
+      "bytes": 5231,
+      "sha256": "0fa129de791e000ef2f30a17dba8e0c6a89fe2ebfed52f204a9717e46e1567d7"
+    },
+    {
+      "name": "assets/ui/icons/dcb-aranja.png",
+      "source": "https://pokebonk.com/assets/ui/icons/dcb-aranja.png",
+      "bytes": 6674,
+      "sha256": "d742a4eac39d690125df5ea6a0352577c20c969e989e64c434ec25a22b7d24c9"
+    },
+    {
+      "name": "assets/ui/icons/dcb-atania.png",
+      "source": "https://pokebonk.com/assets/ui/icons/dcb-atania.png",
+      "bytes": 7078,
+      "sha256": "bf1baa4b2d60c33e726f0ead3b6f43c0a2a7ae5c4338398b6040c174cf047e1c"
+    },
+    {
+      "name": "assets/ui/icons/dcb-meloc.png",
+      "source": "https://pokebonk.com/assets/ui/icons/dcb-meloc.png",
+      "bytes": 7372,
+      "sha256": "a2c2693a4d8911045026c0029033fe5c5d9ff4d0d05aa57a5b58344a91016246"
+    },
+    {
+      "name": "assets/ui/icons/dcb-perasi.png",
+      "source": "https://pokebonk.com/assets/ui/icons/dcb-perasi.png",
+      "bytes": 6393,
+      "sha256": "7bdd8f563cbb065b24e48b1f34803d0d7485d2f496a0fba5a88f5ab9ac0b70f2"
+    },
+    {
+      "name": "assets/ui/icons/dcb-safre.png",
+      "source": "https://pokebonk.com/assets/ui/icons/dcb-safre.png",
+      "bytes": 7318,
+      "sha256": "9603098da3986a31f2f64153b6831fd7b59d292c4c362822c6fcd75166e5008f"
+    },
+    {
+      "name": "assets/ui/icons/dcb-zreza.png",
+      "source": "https://pokebonk.com/assets/ui/icons/dcb-zreza.png",
+      "bytes": 7413,
+      "sha256": "dfd64349c01853879355efee133b55d199fb19ad98e6bc99f38427d36ae44bac"
+    },
+    {
+      "name": "assets/ui/icons/dct-acido.png",
+      "source": "https://pokebonk.com/assets/ui/icons/dct-acido.png",
+      "bytes": 8307,
+      "sha256": "162c46ac9b613264fcd41c2dfdb404f7c2098f83f6f495dde4480b886874a1a1"
+    },
+    {
+      "name": "assets/ui/icons/dct-amargo.png",
+      "source": "https://pokebonk.com/assets/ui/icons/dct-amargo.png",
+      "bytes": 8141,
+      "sha256": "c1e6e9e4d72c5a3134589bcd59807397a697ae6f87a82bc99c08fd7b024c6053"
+    },
+    {
+      "name": "assets/ui/icons/dct-dorado.png",
+      "source": "https://pokebonk.com/assets/ui/icons/dct-dorado.png",
+      "bytes": 9407,
+      "sha256": "18a480e2136b87bfc44f078b78373d1872f96ef4db6e3bf842d47c31c4b21cc5"
+    },
+    {
+      "name": "assets/ui/icons/dct-dulce.png",
+      "source": "https://pokebonk.com/assets/ui/icons/dct-dulce.png",
+      "bytes": 8203,
+      "sha256": "08c6c30a3a06d078cc5deb32326bceb72afcda82eedf169e0ee7149946719651"
+    },
+    {
+      "name": "assets/ui/icons/dct-picante.png",
+      "source": "https://pokebonk.com/assets/ui/icons/dct-picante.png",
+      "bytes": 7894,
+      "sha256": "f7b95c6f5c47398608f884a587c845a2095b875a9eb257ac3697c49370e6f029"
+    },
+    {
+      "name": "assets/ui/icons/dct-seco.png",
+      "source": "https://pokebonk.com/assets/ui/icons/dct-seco.png",
+      "bytes": 8040,
+      "sha256": "5ac5b46802cef71c1e3c24e6e100e79857b27d9278bf8be07757b51012635f42"
+    },
+    {
+      "name": "assets/ui/icons/dct-suave.png",
+      "source": "https://pokebonk.com/assets/ui/icons/dct-suave.png",
+      "bytes": 7991,
+      "sha256": "055ef24b297a38f31dea61ddc4148a61bb7a1cf238342a672bf7e709adb00221"
+    },
+    {
+      "name": "assets/ui/pass/ch-land.png",
+      "source": "https://pokebonk.com/assets/ui/pass/ch-land.png",
+      "bytes": 20103,
+      "sha256": "70d2aad7dc5d35cd6dc9f16f9c79f69e2a6a6939eda9588ba2c475fe9c7c96f0"
+    },
+    {
+      "name": "assets/ui/pass/ch-sea.png",
+      "source": "https://pokebonk.com/assets/ui/pass/ch-sea.png",
+      "bytes": 21147,
+      "sha256": "eecf4c0f59c1435d9f1ecf242e0569a8ae5dec725e765a9d28ea5b7c60124c0d"
+    },
+    {
+      "name": "assets/ui/pass/ch-sky.png",
+      "source": "https://pokebonk.com/assets/ui/pass/ch-sky.png",
+      "bytes": 21582,
+      "sha256": "82494cd0b65085a3293de2453e0435f75a2c92a8f2c0202a39e78902242edb79"
+    }
+  ],
+  "purpose": "Keep the original Season 5 pass, login, Nursery, cosmetic and reward artwork offline without modifying pristine snapshots. Earlier source-backed 404 aliases retain their separate provenance.",
+  "capturedAt": "2026-12-05T14:15:23.511Z",
   "statusIconCatalog": {
     "required": [
       "assets/ui/icons/st-burn.png",
@@ -222,5 +391,15 @@
       "assets/items/shiny-stone.png"
     ],
     "capturedAt": "2026-11-25T10:27:27.250Z"
+  },
+  "season5Capture": {
+    "upstream": {
+      "version": "0.11.7",
+      "build": "mxa75nlj"
+    },
+    "capturedAt": "2026-12-05T14:15:23.511Z",
+    "source": "Original live-banner metadata, Season Pass chapter catalog and Nursery icon builders.",
+    "count": 28,
+    "bytes": 1148969
   }
 }

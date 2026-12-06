@@ -21,8 +21,16 @@ export function coopBossHudEdits(source, tree) {
   const reservations = new Set(nodesOf(minis, "CallExpression", node =>
     node.callee.type === "MemberExpression" && maybeName(node.callee.property) === "setProperty")
     .map(node => literal(node.arguments[0])));
+  const rowStatement=minis.value.body.body.findIndex(node=>node.expression===rows);
+  const tail=minis.value.body.body.slice(rowStatement+1);
+  // 0.11 adds the HUD editor's native bar-shrink preference after updating
+  // rows. Keep it intact and reflow only after that preference has applied.
+  const nativeShrink=tail.length===2&&tail[0].type==="VariableDeclaration"&&
+    tail[1].type==="ExpressionStatement"&&reservations.has("--mbs")&&
+    source.slice(tail[0].start,tail[1].end).includes("this.layout.bars")&&
+    source.slice(tail[0].start,tail[1].end).includes("this.mbs");
   if (!run || minis.value.params.length !== 3 || minis.value.async || minis.value.generator ||
-      minis.value.body.body.at(-1)?.expression !== rows ||
+      (minis.value.body.body.at(-1)?.expression !== rows&&!nativeShrink) ||
       call.arguments.length !== 3 || below.arguments.length !== 2 ||
       !["--bbb", "--bbh", "--djt"].every(key => reservations.has(key)) ||
       source.slice(minis.start, minis.end).includes("syncCoopBossHud")) {

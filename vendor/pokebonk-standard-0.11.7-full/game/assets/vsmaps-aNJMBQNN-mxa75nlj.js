@@ -1,0 +1,1 @@
+import"./defineProperty-irFvtVQN-mxa75nlj.js";var e=e=>!!e.coop||!!e.versus,t=(e,t,n)=>Math.max(1,Math.round(t*n/(e.versus?Math.max(1,e.diff.xpMult):1))),n=(e,t)=>!!e.versus&&!!(t.pasture||t.grotto||t.jungle||t.crater),r=(e,t,n)=>!e.inWater(t,n)&&e.normal(t,n).y>.8;export{r as i,e as n,n as r,t};

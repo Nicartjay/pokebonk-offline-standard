@@ -1,16 +1,17 @@
-# PokéBonk Offline 1.5.0
+# PokéBonk Offline 1.6.0
 
-Bundled game: **PokéBonk 0.10.50 / mx3w6s4u**.
+Bundled game: **PokéBonk 0.11.7 / mxa75nlj — Season 5: Land, Sea and Sky**.
 
-- **Updated game:** current gameplay, balance and performance fixes, including co-op captures, starting-move selection, Bill’s Machine and Versus clock behavior.
-- **Updated homepage:** the original animated **Versus** button beside Co-op, with **Survival** available in Modes and corrected tablet button spacing.
-- **Friendly Versus:** native peer rooms using the original bans, blind picks, Tactics, map reveal, invasions, two lives, match clock and results. No public ladder, PL, ranked prizes or official account services.
-- **Clearer connection controls:** compact Versus panels, full-width Internet selectors, centered room codes and side-by-side Join/Pick Rooms.
-- **Co-op identity:** see friends’ equipped avatars, frames, titles, Pokémon appearances and [OFF] tags.
-- **Expedition teams:** corrected native room actions, loadout synchronization, saved results and return to the same room.
-- **Offline Rentals:** refreshed all 1,104 public builds for 138 Pokémon, retaining starting-move choices and marking unavailable build options.
+- **Hoenn arrives:** original regional starter selection, 75 new playable members, new forms and four new maps. The usable roster now includes 213 Pokémon.
+- **Updated homepage:** original Season Pass and Day Care entries, with the new-season introduction shown once per local profile after initial setup.
+- **Earned rewards:** the original daily login calendar, free 100-level Season Pass, friendship milestones and Day Care progression now use durable local saves.
+- **Past events stay open:** Lavender Tower, Mewtwo Strikes Back and Expedition 2026 remain in Modes with their earned Challenge Pass rewards and missions. The permanent Great Expedition remains available separately.
+- **Offline collections:** refreshed all 1,684 public rental builds, bundled new catalog-backed artwork, and added the original Season 4 archive keepsakes alongside Seasons 1–3.
+- **Co-op:** updated native map admission for the expanded game while preserving LAN, STUN-first Internet rooms, optional guarded TURN fallback and direct-only voice.
 
-**Before updating:** finish suspended runs in the version that started them and export a JSON backup. Use matching app builds on all co-op devices.
+Official account, clan, ranked leaderboard and competitive-prize services remain excluded.
+
+**Before updating:** finish unfinished runs in the version that started them and export a JSON backup. All co-op devices must use matching builds.
 
 Install the Android APK over the existing app—**do not uninstall**. Fully quit the old Mac app before opening the new one. The app ID, save schema and signing identities are unchanged.
 

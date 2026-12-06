@@ -1,0 +1,1 @@
+export{r as openMatch,a as startSearch}from"./versusmatch-BFWmARud-mxa75nlj.js";

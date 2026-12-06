@@ -1,6 +1,7 @@
 // Reviewed shared-engine room choices. No network, account or save access.
 export const COOP_MAPS = Object.freeze([
   "forest","desert","coast","glacier","canela","cave","encina","iris","plateado","furia",
+  "mumu","remolino","arborada","arrecipolis",
 ]);
 export const COOP_EXPEDITION_MAPS = Object.freeze(["wilds","safari"]);
 export function coopLoadout(value) {

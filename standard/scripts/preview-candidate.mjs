@@ -12,7 +12,7 @@ import {addRecord} from "../runtime/records.js";
 import {ast,nodesOf,maybeName} from "../../scripts/source.ts";
 
 const accepted = JSON.parse(await readFile("standard/accepted.json", "utf8"));
-if (!["mwxeoqzj","mx3w6s4u"].includes(accepted.build)) throw Error("Review this preview for the next candidate.");
+if (!["mwxeoqzj","mx3w6s4u","mxa75nlj"].includes(accepted.build)) throw Error("Review this preview for the next candidate.");
 const {patchSnapshot} = await import("../adapters/"+accepted.build+".mjs");
 const snapshot = await readSnapshotManifest(accepted.snapshot);
 if (snapshot.digest !== accepted.digest) throw Error("Preview snapshot identity mismatch.");
@@ -58,10 +58,12 @@ const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <script src="/__preview.js"></script><script src="/offline/guard.js"></script>
 <script type="module" src="/offline/entry.js"></script></head><body><canvas id="game"></canvas><div id="ui"></div></body></html>`;
 const sample = {version: 1, playerId: "offline-upstream-design-preview", updatedAt: Date.now(),
-  profile: {name: "Preview Trainer", starter: 4, starterJ: 155, league: [4, 155], unlocked: [4, 155],
-    seen: [4, 155], lastSpecies: 4, stardust: 10000, totalStardust: 10000, bonk: 0,
+  profile: {name: "Preview Trainer", starter: 4, starterJ: 155, starterH:252, league: [4, 155,252], unlocked: [4, 155,252],
+    seen: [4, 155,252], lastSpecies: 4, stardust: 10000, totalStardust: 10000, bonk: 0,
+    ...(accepted.build==="mxa75nlj"?{login:{idx:Math.floor(Date.now()/86400000),n:1,weeks:0}}:{}),
     settings: {master: 0, music: 0, tips: false, quality: "medium"}},
-  onboarding: {trainerGuide: 1, playerName: 1}, stash: {}, activeRun: null, suspended: null, finished: {}, spins: {}};
+  onboarding: {trainerGuide: 1, playerName: 1,...(accepted.build==="mxa75nlj"?{seasonIntro:5}:{})},
+  stash: {}, activeRun: null, suspended: null, finished: {}, spins: {}};
 // Optional design fixture only. These records never enter a native/user save
 // or the prepared game; they exist solely in the preview's memory bridge.
 const sampleRecords={version:1,kos:{},survival:{},time:{}};
@@ -73,6 +75,8 @@ for(const [index,[species,finalSpecies,mode,kills,time,victory]]of [
 const bootstrap = `(()=>{
   let saved=${JSON.stringify({format: "pokebonk-offline-standard", edition: "standard",
     schemaVersion: config.saveSchema, upstream: config.upstream, state: sample})};
+  if(new URL(location.href).searchParams.has("season-preview"))delete saved.state.onboarding.seasonIntro;
+  if(new URL(location.href).searchParams.has("daily-preview"))delete saved.state.profile.login;
   const recordsPreview=new URL(location.href).searchParams.has("records-preview");
   const textPreview=new URL(location.href).searchParams.has("text-preview");
   const statusPreview=new URL(location.href).searchParams.has("status-preview");

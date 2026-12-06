@@ -1,15 +1,15 @@
 // Build-time catalog review, never a grant based on guessed frame filenames.
 import {parse} from "acorn";
 import {nodesOf,literal,maybeName,one,edits} from "../../scripts/source.ts";
-import {SEASONAL_MAIL_POLICY,currentSeason} from "../common/seasonal-mail.mjs";
+import {SEASONAL_MAIL_POLICY} from "../common/seasonal-mail.mjs";
 const prop = (node, key) => node?.properties?.find(value => maybeName(value.key) === key)?.value;
 const parseModule = source => parse(source, {ecmaVersion: "latest", sourceType: "module"});
-function catalogRows(tree) {
+function catalogRows(tree, archiveThrough) {
   const avatars = one(nodesOf(tree, "ArrayExpression", node =>
     ["pioneer", "professor", "safariranger"].every(id => node.elements.some(value =>
       literal(prop(value, "id")) === id))), "seasonal trainer-avatar catalog");
   const rows = new Map();
-  for (const season of SEASONAL_MAIL_POLICY.seasons.filter(season => season.gift)) {
+  for (const season of SEASONAL_MAIL_POLICY.seasons.filter(season => season.gift && season.number <= archiveThrough)) {
     for (const reward of season.gift.rewards) {
       const nodes = reward.id.startsWith("tr:") ? avatars.elements.filter(node =>
         literal(prop(node, "id")) === reward.id.slice(3)) :
@@ -35,24 +35,24 @@ function catalogRows(tree) {
     const personal = avatar || /^(?:frame|title|tr|bg|look):/.test(id) ||
       ["frame", "title", "avatar", "banner", "look"].includes(literal(prop(row, "kind")));
     if (personal && Number.isInteger(namedSeason) && namedSeason > 0 &&
-        namedSeason <= SEASONAL_MAIL_POLICY.archiveThrough && !rows.has(avatar ? "tr:" + id : id)) {
+        namedSeason <= archiveThrough && !rows.has(avatar ? "tr:" + id : id)) {
       throw Error(`Unreviewed Season ${namedSeason} personal cosmetic: ${id}. Extend the offline archive.`);
     }
   }
   return rows;
 }
-export function requireSeasonalCatalog(configSource, cosmeticsSource) {
+export function requireSeasonalCatalog(configSource, cosmeticsSource, {season = 4, archiveThrough = 3} = {}) {
   const tree = parseModule(configSource);
   const gate = one(nodesOf(tree, "ObjectExpression", node =>
     ["season", "maxDex", "nextDex", "biomes", "next"].every(key => prop(node, key))),
   "bundled season/content gate");
-  if (literal(prop(gate, "season")) !== currentSeason().number) {
+  if (literal(prop(gate, "season")) !== season) {
     throw Error("The bundled season changed. Review offline seasonal gifts before preparation.");
   }
-  catalogRows(parseModule(cosmeticsSource));
+  catalogRows(parseModule(cosmeticsSource), archiveThrough);
 }
-export function patchSeasonalCosmeticCatalog(source) {
-  const rows = catalogRows(parseModule(source));
+export function patchSeasonalCosmeticCatalog(source, {archiveThrough = 3} = {}) {
+  const rows = catalogRows(parseModule(source), archiveThrough);
   return edits(source, [...rows.values()].map(({row, season}) => ({
     ...prop(row, "how"),
     text: JSON.stringify(`Offline Mailbox · Season ${season} archive gift. Cosmetic only; no online rank or clan membership.`),

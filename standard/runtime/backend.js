@@ -13,7 +13,7 @@ import {versusRequest,nativeVersusSession} from "./versus.js";
 import {SEASONAL_MAIL_POLICY,ensureSeasonalMail,seasonalMailbox,readSeasonalMail,claimSeasonalGift,
   seasonalRunMarker,recordSeasonalParticipation} from "../common/seasonal-mail.mjs";
 const STATE_KEY = "dev.nicartjay.pokebonk.offline.standard.state.v1";
-const PREFS = ["settings", "lastSpecies", "lastBiome", "avatar", "frame", "title", "banner", "skins", "team"];
+const PREFS = ["settings", "lastSpecies", "lastBiome", "avatar", "frame", "title", "banner", "aura", "trail", "skins", "team"];
 const copy = value => structuredClone(value);
 // Upstream reward summaries contain optional undefined fields. Persist the same
 // JSON representation the original server endpoint accepted, not JS-only values.
@@ -21,7 +21,7 @@ const jsonCopy = value => JSON.parse(JSON.stringify(value));
 const randomId = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 
 export class OfflineBackend {
-  constructor({ data, rules, config, cosmetics, modes, expedition, storage, transport, now, rentals,versusRules,
+  constructor({ data, rules, config, cosmetics, modes, expedition, storage, transport, now, rentals,versusRules,featureRules,
     seasonalPolicy = SEASONAL_MAIL_POLICY } = {}) {
     this.kind = "local";
     this.clockSkew = 0;
@@ -32,6 +32,7 @@ export class OfflineBackend {
     this.modes = modes ?? {};
     this.expedition = expedition;
     this.versusRules=versusRules;
+    this.features=featureRules??{};
     this.rentals = rentals ?? new RentalLibrary();
     this.seasonalPolicy = seasonalPolicy;
     this.storage = storage ?? globalThis.localStorage;
@@ -44,7 +45,13 @@ export class OfflineBackend {
   }
 
   normalize(profile) {
+    if(profile.pass!=null&&typeof this.features.passState==="function"&&
+      profile.pass.id!==this.features.passState(undefined,this.now())?.id)
+      throw Error("This Battle Pass belongs to another game season. Its save is preserved; open it in its original app version.");
     const value = this.rules.wn(copy(profile));
+    for(const key of ["login","daycare","pass"])
+      if(profile[key]!=null&&value[key]==null)
+        throw Error("This "+key+" progress needs its original app version. The save is preserved.");
     value.settings.showLadder = false;
     value.settings.teamChat = false;
     return value;
@@ -81,6 +88,8 @@ export class OfflineBackend {
       this.state.playerId ||= `offline-${randomId()}`;
       ensureRecords(this.state, this.modes.recordMetrics);
       ensureSeasonalMail(this.state, this.now(), this.seasonalPolicy);
+      if(typeof this.features.daycareState==="function")
+        this.features.daycareState(this.state.profile,this.now(),this.data());
       // Always establish the local file save before entering the game.
       await this.persist();
     })();
@@ -175,6 +184,23 @@ export class OfflineBackend {
       return true;
     });
   }
+  hasSeenSeasonIntro(season) {
+    return Number.isSafeInteger(season)&&(this.state?.onboarding?.seasonIntro??0)>=season;
+  }
+  ackSeasonIntro(season) {
+    return this.change(()=>{
+      const current=this.seasonalPolicy.seasons.find(value=>value.id===this.seasonalPolicy.current);
+      if(!current||season!==current.number)throw Error("Unknown bundled season notice.");
+      this.state.onboarding={...this.state.onboarding,
+        seasonIntro:Math.max(this.state.onboarding?.seasonIntro??0,season)};
+      return true;
+    });
+  }
+  feature(name,...args) {
+    const rule=this.features[name];
+    if(typeof rule!=="function")throw Error("This build has no reviewed "+name+" rules.");
+    return rule(...args);
+  }
   async savePrefs(account, profile) {
     let changed=false;
     const result=await this.change(saved => {
@@ -206,10 +232,15 @@ export class OfflineBackend {
   }
   async chooseStarter(account, id) {
     return this.change(profile => {
-      const johto = [152, 155, 158].includes(id);
-      if ((!johto && (profile.starter || ![1, 4, 7].includes(id))) ||
-          (johto && (!profile.starter || profile.starterJ))) throw new Error("Choose an available starter.");
-      profile[johto ? "starterJ" : "starter"] = id;
+      const regions=[
+        {ids:this.features.kantoStarters??[1,4,7],key:"starter"},
+        {ids:this.features.johtoStarters??[152,155,158],key:"starterJ",needs:"starter"},
+        {ids:this.features.hoennStarters??[],key:"starterH",needs:"starterJ"},
+      ];
+      const region=regions.find(value=>value.ids.includes(id));
+      if(!region||profile[region.key]||region.needs&&!profile[region.needs])
+        throw new Error("Choose an available starter.");
+      profile[region.key] = id;
       for (const key of ["unlocked", "league", "seen"]) if (!profile[key].includes(id)) profile[key].push(id);
       profile.captured[id] = this.now();
       profile.lastSpecies = id;
@@ -231,10 +262,15 @@ export class OfflineBackend {
             break;
           case "archive": result = this.rules.Wt(profile, action.key, action.off, key => this.config.Nr.has(key)); break;
           case "move": result = this.rules.Gt(profile, action.member, action.key, action.off); break;
+          case "relic": result=this.feature("archiveRelic",profile,action.key,action.off);break;
           case "types": result = this.rules.cn(profile, action.member, action.types); break;
           case "labOff": result = this.rules.sn(profile, action.id, action.off); break;
           case "quest": result = this.rules.Qt(profile, action.id); break;
           case "task": result = this.rules.$t(profile, action.period, action.slot, this.now()); break;
+          case "login": result=this.feature("claimLogin",profile,this.now());break;
+          case "pass": result=this.feature("claimPass",profile,action.lv,this.now());break;
+          case "bond": result=this.feature("claimBond",profile,action.n);break;
+          case "dc": result=this.feature("daycareActions",profile,copy(action.a),this.now(),this.data());break;
           default: throw new Error(`Unsupported local action: ${action.k}`);
         }
         if (typeof result === "string") throw new Error(result);
@@ -250,10 +286,15 @@ export class OfflineBackend {
   buyCard(a, key) { return this.actions(a, [{ k: "card", key }]); }
   archiveItem(a, key, off) { return this.actions(a, [{ k: "archive", key, off }]); }
   archiveMove(a, member, key, off) { return this.actions(a, [{ k: "move", member, key, off }]); }
+  archiveRelic(a,key,off) { return this.actions(a,[{k:"relic",key,off}]); }
   setTypesOff(a, member, types) { return this.actions(a, [{ k: "types", member, types }]); }
   setLabOff(a, id, off) { return this.actions(a, [{ k: "labOff", id, off }]); }
   claimQuest(a, id) { return this.actions(a, [{ k: "quest", id }]); }
   claimTask(a, period, slot) { return this.actions(a, [{ k: "task", period, slot }]); }
+  claimLogin(a) { return this.actions(a,[{k:"login"}]); }
+  claimPass(a,lv) { return this.actions(a,[{k:"pass",lv}]); }
+  claimBond(a,n) { return this.actions(a,[{k:"bond",n}]); }
+  daycare(a,action) { return this.actions(a,[{k:"dc",a:action}]); }
   rerollTask(a, period, slot) {
     return this.change(profile => {
       if (!this.rules.an(profile, period, slot, this.now())) throw new Error("This task cannot be rerolled yet.");

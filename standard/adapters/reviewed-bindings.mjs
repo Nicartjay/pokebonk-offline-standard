@@ -49,7 +49,7 @@ function normalized(node, parent, key) {
   for (const [name, value] of Object.entries(node)) {
     if (["start", "end", "raw"].includes(name)) continue;
     if (node.type === "Identifier" && name === "name") output[name] = propertyName(parent, key) ? value : "_";
-    else if (typeof value === "string" && value.includes("-mw")) output[name] = value.replace(/-[\w-]+-mw[\w]+\.(?:js|css)/g, "-BUILD.js");
+    else if (typeof value === "string" && /-m[\w]+\.(?:js|css)/.test(value)) output[name] = value.replace(/-[\w-]+-m[\w]+\.(?:js|css)/g, "-BUILD.js");
     else output[name] = normalized(value, node, name);
   }
   return output;
@@ -81,6 +81,7 @@ function kind(name, source) {
     source.includes("requestAnimationFrame(this.loop)") ? "main" : "bootstrap" : prefix;
 }
 export function reviewedBindings(input) {
+  const split011=input.get("index.html")?.toString().includes('content="mxa75nlj"');
   const root = new URL("../../vendor/pokebonk-standard-0.10.20/", import.meta.url);
   const manifest = parseSnapshotManifest(JSON.parse(readFileSync(new URL("snapshot.json", root), "utf8")));
   if (manifest.digest !== "22a345dabfc541a31e9a4c0b886db81b70caa30c6603989a205a7714ac46fa60") throw new Error("Canonical adapter reference changed.");
@@ -95,8 +96,11 @@ export function reviewedBindings(input) {
   }
   for (const [name, bytes] of input) {
     if (!name.endsWith(".js")) continue;
-    const source = bytes.toString(), key = kind(name, source);
-    if (previous.has(key) || key==="math"&&input.get("index.html")?.toString().includes('content="mx3w6s4u"'))
+    const source = bytes.toString(), originalKind = kind(name, source);
+    // 0.11 splits data into URL versions, rules, looks and progression. These
+    // are reviewed module roles; bindings still require unique AST contracts.
+    const key=split011?({buildplan:"buildshare",buildshare:"share-ui",rules:"assets",assets:"asset-urls"}[originalKind]??originalKind):originalKind;
+    if (previous.has(key) || ["math","defineProperty","looks","dexmoves"].includes(key))
       current.set(key, moduleInfo(name, source));
   }
   // The 0.10.36 lifecycle imports its old save helpers from services.
@@ -156,6 +160,14 @@ export function reviewedBindings(input) {
     [...nodesOf(node,"Literal"),...nodesOf(node,"TemplateLiteral")].some(value=>literal(value)===".mpk-pop")&&
     nodesOf(node,"AssignmentExpression",value=>maybeName(value.left.property)==="menuCap").length===1,
   "screen mount and guarded keyboard navigation");
+  semanticRole("menus",node=>node.type==="FunctionDeclaration"&&node.params.length===1&&
+    nodesOf(node,"TemplateLiteral",value=>literal(value)==="tk-main").length===1&&
+    nodesOf(node,"CallExpression",call=>maybeName(call.callee.property)==="claimTask").length>0,
+  "daily and weekly tasks screen");
+  semanticRole("menus",node=>node.type==="FunctionDeclaration"&&
+    nodesOf(node,"TemplateLiteral",value=>literal(value)==="lab-wrap scroll").length===1&&
+    nodesOf(node,"CallExpression",call=>maybeName(call.callee.property)==="itemsReady").length>0,
+  "permanent Lab upgrades and item pool");
   semanticRole("dom", node => node.type === "FunctionDeclaration" && node.params.length === 5 &&
     nodesOf(node, "Property", value => literal(value.key) === "--s").length === 1 &&
     nodesOf(node, "TemplateLiteral", value => value.quasis[0]?.value.cooked === "av").length === 1,
@@ -169,6 +181,17 @@ export function reviewedBindings(input) {
       nodesOf(node, "Property", value => maybeName(value.key) === key).length > 0) &&
     nodesOf(node, "MemberExpression", value => maybeName(value.property) === "wildK").length > 0,
   "earned run-reward settlement");
+  semanticRole("main",node=>node.type==="FunctionDeclaration"&&node.async&&node.params.length===3&&
+    nodesOf(node,"ObjectExpression",value=>["ticket","save","hash"].every(key=>
+      value.properties.some(property=>maybeName(property.key)===key))&&
+      !value.properties.some(property=>maybeName(property.key)==="at")&&
+      value.properties.some(property=>maybeName(property.key)==="save"&&
+        maybeName(property.value)===maybeName(node.params[2]))).length===1,
+  "preserved manual checkpoint restoration");
+  semanticRole("assets",node=>node.type==="FunctionDeclaration"&&node.params.length===1&&
+    ["live","ranked","start","end","maps","next","message"].every(key=>
+      nodesOf(node,"Property",property=>maybeName(property.key)===key).length>0),
+  "bundled season calendar");
   // A simple module-state setter has the same syntax as other setters. Its
   // actual role is unambiguous in the reviewed main-menu entry contract.
   for (const [key, maps] of [["menus", [previous.get("menus"), current.get("menus")]]]) {
@@ -187,10 +210,63 @@ export function reviewedBindings(input) {
     const starters = maps.map(module => {
       const main = one(module.tree.body.filter(node => node.type === "FunctionDeclaration" &&
         module.source.slice(node.start, node.end).includes("`mm-tiles`")), "regional starter gate owner");
-      return one(nodesOf(main, "CallExpression", node => node.callee.type === "MemberExpression" &&
+      const gate=one(nodesOf(main,"IfStatement",node=>nodesOf(node.test,"UnaryExpression",value=>
+        value.operator==="!"&&maybeName(value.argument?.property)==="starterJ").length===1),"Johto starter gate");
+      return one(nodesOf(gate.test, "CallExpression", node => node.callee.type === "MemberExpression" &&
         maybeName(node.callee.property) === "every" && node.callee.object.type === "Identifier"), "regional starter array").callee.object.name;
     });
     memo.set(key + ":" + starters[0], starters[1]);
+  }
+  if(split011){
+    // Progression gained pass XP and Hoenn rules in 0.11. Resolve each action
+    // from the unchanged public Meta method's actual profile-mutating call.
+    // Following its import retains the original costs, validation and rewards.
+    const meta=current.get("dexmoves"),rules=current.get("buildshare");
+    const settlement=previous.get("buildshare").exports.get("Ut"),
+      inner=memo.get("buildshare:"+settlement);
+    const wrapper=one([...rules.declarations].filter(([,node])=>node.type==="FunctionDeclaration"&&
+      node.params.length===4&&nodesOf(node,"CallExpression",call=>maybeName(call.callee)===inner).length===1&&
+      nodesOf(node,"MemberExpression",member=>maybeName(member.property)==="pass").length>0),
+    "run settlement including original Battle Pass XP and co-op bonds")[0];
+    memo.set("buildshare:"+settlement,wrapper);
+    for(const [exported,method]of Object.entries({
+      Jt:"buyLab",qt:"buyItem",Yt:"buyShop",Kt:"buyCosmetic",
+      Wt:"archiveItem",Gt:"archiveMove",cn:"setTypesOff",sn:"setLabOff",
+      Qt:"claimQuest",$t:"claimTask",an:"rerollTask",
+    })){
+      const owner=one(nodesOf(meta.tree,"MethodDefinition",node=>maybeName(node.key)===method),
+        "progression facade "+method);
+      const call=one(nodesOf(owner,"CallExpression",node=>node.callee.type==="Identifier"&&
+        node.arguments[0]?.type==="MemberExpression"&&node.arguments[0].object.type==="ThisExpression"&&
+        maybeName(node.arguments[0].property)==="profile"),"local "+method+" rule");
+      const imported=meta.imports.get(call.callee.name);
+      if(!imported||imported.module!=="./"+rules.name.split("/").at(-1))
+        throw Error("Unreviewed progression rule dependency: "+method);
+      const local=rules.exports.get(imported.exported);
+      if(!rules.declarations.has(local))throw Error("Missing original progression rule: "+method);
+      memo.set("buildshare:"+previous.get("buildshare").exports.get(exported),local);
+    }
+    const archive=one(nodesOf(meta.tree,"MethodDefinition",node=>maybeName(node.key)==="archiveItem"),
+      "item archive eligibility");
+    const eligibility=one(nodesOf(archive,"CallExpression",node=>maybeName(node.callee.property)==="has"&&
+      node.callee.object.type==="Identifier"),"original archivable item catalog");
+    const imported=meta.imports.get(eligibility.callee.object.name);
+    const owner=one([...current.values()].filter(module=>"./"+module.name.split("/").at(-1)===imported?.module),
+      "archivable item catalog dependency");
+    const local=owner.exports.get(imported.exported),canonical=previous.get("assets").exports.get("Nr");
+    if(!owner.declarations.has(local))throw Error("Missing archivable item catalog.");
+    memo.set("assets:"+canonical,local);locations.set("assets:"+canonical,owner);
+    const menu=current.get("menus"),cosmetics=current.get("cosmetics");
+    const treasure=one([...menu.declarations.values()].filter(node=>node.type==="FunctionDeclaration"&&
+      nodesOf(node,"TemplateLiteral",value=>literal(value)==="tz-spin").length===1),
+    "Treasures currency gate");
+    const price=one(nodesOf(treasure,"BinaryExpression",node=>node.operator===">="&&
+      node.right.type==="Identifier"&&menu.imports.get(node.right.name)?.module===
+        "./"+cosmetics.name.split("/").at(-1)),"Treasures price import");
+    const priceBinding=cosmetics.exports.get(menu.imports.get(price.right.name).exported);
+    if(!Number.isSafeInteger(literal(cosmetics.declarations.get(priceBinding))))
+      throw Error("Unsupported Treasures price catalog.");
+    memo.set("cosmetics:"+previous.get("cosmetics").exports.get("Wn"),priceBinding);
   }
   function resolve(key, name) {
     const id = key + ":" + name;

@@ -81,15 +81,16 @@ test("all reviewed upstream stroke declarations, including Pokédex+, popups, ev
       for(const selector of splitTextCSS(match[1]))selectors.add(selector);
     }
   }
-  const reviewedCounts={mwxeoqzj:64,mx3w6s4u:70};
+  const reviewedCounts={mwxeoqzj:64,mx3w6s4u:70,mxa75nlj:71};
   assert.ok(Object.hasOwn(reviewedCounts,accepted.build),"Review outlined text for a new upstream build.");
   assert.equal(count,reviewedCounts[accepted.build],"Review coverage when upstream adds or changes outlined text.");
   for(const selector of [".dm-id h1",".dmv-id h1",".popup",".floater",".streak b",".rc-tx b",
     ".rr-pace-tx b",".exp5-badge b",".exb-pod-step span",".screen.exb .exr5-head h2","html.no-po *"])
     assert.ok(selectors.has(selector),selector);
-  if(accepted.build==="mx3w6s4u")
+  if(["mx3w6s4u","mxa75nlj"].includes(accepted.build))
     for(const selector of [".pbs-word",".vp-badge b",".vp-pill-b b",".vse-pass-b b",".vs-logo-pb","html.no-po .vs-logo-pb"])
       assert.ok(selectors.has(selector),selector);
+  if(accepted.build==="mxa75nlj")assert.ok(selectors.has(".lz-emb>b"),"New friendship/bond outlines are covered.");
 });
 
 test("desktop and ordinary browsers never inspect or change stylesheets",()=>{

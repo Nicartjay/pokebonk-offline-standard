@@ -5,6 +5,19 @@ import org.json.JSONArray;
 import static org.junit.Assert.*;
 
 public final class CoopRulesTest {
+    @Test public void seasonFiveMapsKeepTheirOriginalEarnedUnlockChecks() throws Exception {
+        for(String id:new String[]{"mumu","remolino","arborada","arrecipolis"}){
+            JSONObject selection=new JSONObject().put("biome",id).put("tier",2);
+            assertEquals(id,CoopRules.settings(selection).getString("biome"));
+            assertTrue(CoopRules.game(new JSONObject().put("mode","standard").put("biome",id).put("tier",2)));
+            assertEquals(2,CoopRules.maps(new JSONObject().put(id,2)).getInt(id));
+            JSONObject member=new JSONObject().put("maps",new JSONObject().put(id,2));
+            JSONObject room=new JSONObject().put("role","host").put("members",new JSONArray().put(member));
+            CoopRules.action("room-settings",selection,room);
+            member.put("maps",new JSONObject().put("forest",0));
+            assertThrows(Exception.class,()->CoopRules.action("room-settings",selection,room));
+        }
+    }
     @Test public void acceptsAllFiveModesAndRejectsArbitraryRules() throws Exception {
         for(int tier:new int[]{0,1,2,3,5,6,7})assertEquals(tier,CoopRules.settings(new JSONObject().put("biome","forest").put("tier",tier)).getInt("tier"));
         assertEquals("newisland",CoopRules.settings(new JSONObject().put("biome","forest").put("tier",7)).getString("biome"));

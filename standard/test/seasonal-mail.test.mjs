@@ -17,16 +17,16 @@ const run = (extra = {}) => ({id: "offline-seasonal-fixture", seed: 1,
   config: {mode: "standard", species: 4, biome: "forest", tier: 0},
   offlineSeason: seasonalRunMarker(), ...extra});
 
-test("all three archive packs are delivered without past participation, currency changes or automatic unlocks", () => {
+test("all four archive packs are delivered without past participation, currency changes or automatic unlocks", () => {
   const state = fresh(), before = structuredClone(state.profile);
   ensureSeasonalMail(state, now);
   const view = seasonalMailbox(state);
-  assert.equal(view.current.number, 4);
+  assert.equal(view.current.number, 5);
   assert.equal(view.archiveThrough, 4);
   assert.equal(view.current.giftAnnounced, false);
   assert.deepEqual(view.messages.map(message => [message.season, message.state]),
-    [[1, "available"], [2, "available"], [3, "available"]]);
-  assert.equal(view.messages.flatMap(message => message.rewards).length, 9);
+    [[1, "available"], [2, "available"], [3, "available"], [4, "available"]]);
+  assert.equal(view.messages.flatMap(message => message.rewards).length, 11);
   assert.deepEqual(state.profile, before);
   assert.deepEqual(state.seasonalMail.participation, {});
   ensureSeasonalMail(state, now + 1000);
@@ -62,10 +62,10 @@ test("participation uses pinned settled tickets, not clocks, counters, old saves
   assert.deepEqual(state.seasonalMail.participation, {});
   recordSeasonalParticipation(state, run(), {time: 60}, now);
   recordSeasonalParticipation(state, run({lan: {launched: true}}), {victory: true, time: 1}, now - 100);
-  assert.deepEqual(state.seasonalMail.participation["season-4"], {runs: 2, firstAt: now, lastAt: now});
+  assert.deepEqual(state.seasonalMail.participation["season-5"], {runs: 2, firstAt: now, lastAt: now});
   ensureSeasonalMail(state, now + 10 * 365 * 86400000);
-  assert.equal(seasonalMailbox(state).current.number, 4);
-  assert.equal(seasonalMailbox(state).messages.length, 3);
+  assert.equal(seasonalMailbox(state).current.number, 5);
+  assert.equal(seasonalMailbox(state).messages.length, 4);
 });
 
 test("a later reviewed participation gift uses the retained ledger without fabricating eligibility for new players", () => {
@@ -89,11 +89,11 @@ test("a later reviewed participation gift uses the retained ledger without fabri
   assert.throws(() => claimSeasonalGift(newcomer, "fixture-season-5-gift", now, policy), /not available/);
 });
 
-test("the approved Season 4 archive remains open even while Season 4 is active", () => {
+test("an explicitly reviewed archive can remain open while that season is active", () => {
   // Synthetic catalog only: verifies the requested policy without fabricating
   // a production Season 4 frame or title.
-  const policy = {...SEASONAL_MAIL_POLICY, seasons: [...SEASONAL_MAIL_POLICY.seasons.slice(0, 3), {
-    ...SEASONAL_MAIL_POLICY.seasons[3],
+  const policy = {...SEASONAL_MAIL_POLICY, current: "season-4", seasons: [...SEASONAL_MAIL_POLICY.seasons.slice(0, 3), {
+    ...SEASONAL_MAIL_POLICY.seasons[3], closed: false,
     gift: {id: "fixture-season-4-archive", title: "Fixture only", text: "", eligibility: "archive",
       rewards: [{id: "title:fixture-only", name: "Fixture only"}]},
   }]};
@@ -121,8 +121,17 @@ test("the source contract covers every defined personal Season 1–4 cosmetic an
   const patched = patchSeasonalCosmeticCatalog(cosmetics);
   assert.equal((patched.match(/Offline Mailbox · Season /g) ?? []).length, 9);
   assert.throws(() => requireSeasonalCatalog(catalogs, cosmetics +
-    '\nconst __fixtureOnly=[{id:"frame:s4-fixture",kind:"frame",name:"Fixture only",how:"Season 4 fixture"}];'),
-  /Unreviewed Season 4 personal cosmetic/);
+    '\nconst __fixtureOnly=[{id:"frame:s3-fixture",kind:"frame",name:"Fixture only",how:"Season 3 fixture"}];'),
+  /Unreviewed Season 3 personal cosmetic/);
+  const accepted=JSON.parse(await readFile("standard/accepted.json","utf8"));
+  const currentFiles=await readdir(accepted.snapshot+"/game/assets/");
+  const current=await readFile(accepted.snapshot+"/game/assets/"+
+    currentFiles.find(name=>/^cosmetics-.*\.js$/.test(name)),"utf8");
+  const season5=patchSeasonalCosmeticCatalog(current,{archiveThrough:4});
+  assert.equal((season5.match(/Offline Mailbox · Season /g)??[]).length,11);
+  assert.throws(()=>patchSeasonalCosmeticCatalog(current+
+    '\nconst __fixtureOnly=[{id:"frame:s4-fixture",kind:"frame",name:"Fixture only",how:"Season 4 fixture"}];',
+    {archiveThrough:4}),/Unreviewed Season 4 personal cosmetic/);
 });
 
 test("unknown future formats are refused while unknown same-version receipts survive export and cloud restore", () => {
@@ -189,17 +198,17 @@ test("season participation is committed exactly once with a successful completed
   const ticket = await backend.startRun(account, run().config);
   const result = {species: 4, mode: "standard", biome: "forest", tier: 0, time: 65,
     kills: 1, victory: false, progress: {}};
-  assert.equal(backend.state.seasonalMail.participation["season-4"], undefined);
+  assert.equal(backend.state.seasonalMail.participation["season-5"], undefined);
   const originalSave = fixture.transport.save;
   fixture.transport.save = async () => { throw Error("native write failed"); };
   await assert.rejects(backend.finishRun(account, ticket, result), /native write/);
-  assert.equal(backend.state.seasonalMail.participation["season-4"], undefined);
+  assert.equal(backend.state.seasonalMail.participation["season-5"], undefined);
   assert.equal(backend.state.activeRun.ticket.id, ticket.id);
   fixture.transport.save = originalSave;
   await backend.finishRun(account, ticket, result);
   await backend.finishRun(account, ticket, result);
-  assert.equal(fixture.disk.seasonalMail.participation["season-4"].runs, 1);
+  assert.equal(fixture.disk.seasonalMail.participation["season-5"].runs, 1);
   assert.equal(fixture.disk.profile.counters.runs, 1);
   assert.deepEqual(fixture.disk.profile.cosmetics, []);
-  assert.equal(backend.seasonalMailbox().messages.length, 3);
+  assert.equal(backend.seasonalMailbox().messages.length, 4);
 });

@@ -16,7 +16,8 @@ const targetRoot=targetAt<0?JSON.parse(await readFile("standard/accepted.json","
 if(!targetRoot||args.some((arg,index)=>arg!=="--capture-only"&&arg!=="--target-snapshot"&&!(targetAt>=0&&index===targetAt+1)))
   throw Error("Usage: capture-rentals.mjs [--target-snapshot DIRECTORY] [--capture-only]");
 const target=await readSnapshotManifest(targetRoot);
-let targetEntry=target.files.find(file=>/^assets\/assets-[\w-]+\.js$/.test(file.name));
+let targetEntry=target.files.find(file=>/^assets\/looks-[\w-]+\.js$/.test(file.name))??
+  target.files.find(file=>/^assets\/assets-[\w-]+\.js$/.test(file.name));
 if(!targetEntry)throw Error("No reviewed target rental catalog.");
 let targetBytes=await readFile(path.join(targetRoot,"game",targetEntry.name));
 if(targetBytes.length!==targetEntry.bytes||sha(targetBytes)!==targetEntry.sha256)throw Error("Target catalog integrity mismatch.");
@@ -26,14 +27,24 @@ if(!targetBytes.toString().includes("kit:")){
   targetBytes=await readFile(path.join(targetRoot,"game",targetEntry.name));
   if(targetBytes.length!==targetEntry.bytes||sha(targetBytes)!==targetEntry.sha256)throw Error("Relocated catalog integrity mismatch.");
 }
-const targetSpecies=playableRentalSpecies(targetBytes.toString()),seen=new Map();
+const dependencies=new Map();
+for(const node of nodesOf(ast(targetBytes.toString()),"ImportDeclaration")){
+  const name=literal(node.source);
+  if(typeof name!=="string"||!/^\.\/[\w-]+\.js$/.test(name))throw Error("Unsupported rental catalog dependency.");
+  const entry=target.files.find(file=>file.name==="assets/"+name.slice(2));
+  if(!entry)throw Error("Missing captured rental catalog dependency.");
+  const bytes=await readFile(path.join(targetRoot,"game",entry.name));
+  if(bytes.length!==entry.bytes||sha(bytes)!==entry.sha256)throw Error("Rental dependency integrity mismatch.");
+  dependencies.set(name,bytes.toString());
+}
+const targetSpecies=playableRentalSpecies(targetBytes.toString(),dependencies),seen=new Map();
 const read=async url=>{
   const response=await requestUpstream(url,{maxBytes:4*1024*1024,timeoutMs:20000});
   if(response.ok)seen.set(String(url),await response.clone().text());
   return response;
 };
 const source=await discoverUpstream(read);
-let sourceCatalog,sourceMath;
+let sourceCatalog,sourceMath,sourceLooks;
 for(const [url,code]of seen){
   if(!url.endsWith(".js"))continue;
   for(const declaration of nodesOf(ast(code),"ImportDeclaration")){
@@ -42,19 +53,34 @@ for(const [url,code]of seen){
       sourceCatalog=new URL(name,url).href;
     if(typeof name==="string"&&/^\.\/math-[\w-]+\.js$/.test(name))
       sourceMath=new URL(name,url).href;
+    if(typeof name==="string"&&/^\.\/looks-[\w-]+\.js$/.test(name))
+      sourceLooks=new URL(name,url).href;
   }
 }
 if(!sourceCatalog)throw Error("Unsupported live rental-catalog import.");
-const sourceResponse=await read(sourceCatalog);
+let sourceCode,sourceSpecies;
+if(source.build===target.upstreamBuild&&source.upstreamVersion===target.upstreamVersion){
+  sourceCode=targetBytes.toString();sourceSpecies=targetSpecies;
+}else{
+const sourceResponse=await read(sourceLooks??sourceCatalog);
 if(!sourceResponse.ok)throw Error("Could not read live rental catalog.");
-let sourceCode=await sourceResponse.text();
+sourceCode=await sourceResponse.text();
 if(!sourceCode.includes("kit:")){
   if(!sourceMath)throw Error("Review the relocated live playable catalog.");
   const relocated=await read(sourceMath);
   if(!relocated.ok)throw Error("Could not read the relocated live rental catalog.");
   sourceCode=await relocated.text();
 }
-const sourceSpecies=playableRentalSpecies(sourceCode);
+const liveDependencies=new Map();
+for(const node of nodesOf(ast(sourceCode),"ImportDeclaration")){
+  const name=literal(node.source);
+  if(typeof name!=="string"||!/^\.\/[\w-]+\.js$/.test(name))throw Error("Unsupported live rental dependency.");
+  const response=await read(new URL(name,sourceLooks??sourceMath??sourceCatalog));
+  if(!response.ok)throw Error("Could not read live rental dependency.");
+  liveDependencies.set(name,await response.text());
+}
+sourceSpecies=playableRentalSpecies(sourceCode,liveDependencies);
+}
 const species=[...new Set([...targetSpecies,...sourceSpecies])].sort((a,b)=>a-b);
 const startedAt=new Date().toISOString(),stamp=startedAt.replace(/[:.]/g,"-");
 const parent=path.resolve("upstream/rental-snapshots",source.build),staging=path.join(parent,stamp+".partial"),destination=path.join(parent,stamp);

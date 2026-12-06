@@ -164,7 +164,7 @@ test("Daily Mutation uses the upstream on-device rotation/seed and keeps earned 
 });
 test("unreviewed events/policies and missing Expedition rules never award or replace progress", async () => {
   const f = await fixture(), before = structuredClone(f.disk);
-  for (const id of ["expedicion26", "unknown", "__proto__"]) {
+  for (const id of ["unknown", "__proto__"]) {
     await assert.rejects(f.backend.claimEventTrack(f.account, id, 0), /Unknown or unsupported/);
     await assert.rejects(f.backend.claimEventQuest(f.account, id, "out1"), /Unknown or unsupported/);
   }

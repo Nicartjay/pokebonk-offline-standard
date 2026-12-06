@@ -1,5 +1,12 @@
 # Internet co-op gateway
 
+Version 1.6.0 admission retains all twelve previously deployed identities and
+adds the approved local-test/final-release pair. Admission metadata is bounded
+to sixteen identities; room, peer, rate, lease and TURN-budget limits do not
+increase. The final release identity is generated after the app commit and
+deployed from a fresh live-settings baseline, not a stale tagged configuration.
+No signing or service credentials are uploaded to GitHub.
+
 **Gateway deployed for the approved 1.5.0 local test candidates on December 1,
 2026.** Host, Join and Find use direct connections first, with optional
 five-minute TURN leases. Both 1.5.0 payloads are admitted, preserving all nine
@@ -201,7 +208,7 @@ Prepare/verify one shared game payload. From the repository root, run
 it is not passed into the game configuration. The default STUN preparation
 requires TURN disabled; the explicitly approved guarded path above is separate.
 Use the live Worker settings as a baseline when a deploy carries forward
-previous releases. The allowlist supports up to twelve accepted identities;
+previous releases. The allowlist supports up to sixteen accepted identities;
 preparation fails instead of removing an older build if it is full.
 `--replace-test-builds` replaces the entire existing list with the prepared
 candidate. Never use it to retire released builds without deliberately

@@ -21,18 +21,42 @@ export function trainerCardMoodInventory(names) {
     `export function hasMoodPortrait(mood,id){return variants.has(mood+"/"+id)}\n`);
 }
 
+export function patchBundledMoodPortraits(source){
+  const tree=ast(source),changes=[];
+  for(const node of nodesOf(tree,"TemplateLiteral")){
+    let mood,id;
+    if(node.expressions.length===2&&
+      node.quasis.map(part=>part.value.cooked).join("|")==="portraits-mood/|/|.png"){
+      mood=source.slice(node.expressions[0].start,node.expressions[0].end);
+      id=source.slice(node.expressions[1].start,node.expressions[1].end);
+    }else if(node.expressions.length===1&&node.quasis[1].value.cooked===".png"){
+      const fixed=/^portraits-mood\/([a-z][a-z0-9-]{0,31})\/$/.exec(node.quasis[0].value.cooked);
+      if(!fixed)continue;
+      mood=JSON.stringify(fixed[1]);id=source.slice(node.expressions[0].start,node.expressions[0].end);
+    }else continue;
+    // Preserve the website's exact base-portrait fallback without first
+    // attempting a mood file that is not in the bundled inventory.
+    changes.push({...node,text:`(__standardHasMoodPortrait(${mood},${id})?${source.slice(node.start,node.end)}:"portraits/"+(${id})+".png")`});
+  }
+  if(!changes.length)return source;
+  if(source.includes("__standardHasMoodPortrait"))throw Error("Mood inventory bridge already present.");
+  return 'import {hasMoodPortrait as __standardHasMoodPortrait} from "../offline/trainer-card-mood.js";\n'+edits(source,changes);
+}
+
 export function patchTrainerCardMoodPortraits(source) {
   const tree = ast(source);
-  const path = one(nodesOf(tree, "TemplateLiteral", node =>
-    node.expressions.length === 2 &&
-    node.quasis.map(part => part.value.cooked).join("|") === "portraits-mood/|/|.png"),
-  "trainer-card mood portrait path");
-  const [mood, id] = path.expressions.map(maybeName);
-  if (!mood || !id) throw Error("Unsupported trainer-card mood portrait arguments.");
-  const choice = one(nodesOf(tree, "ConditionalExpression", node => maybeName(node.test) === mood &&
-    node.consequent.type === "CallExpression" && node.consequent.arguments[0] === path &&
-    node.alternate.type === "CallExpression" && maybeName(node.alternate.arguments[0]) === id),
+  const choice = one(nodesOf(tree, "ConditionalExpression", node => {
+    const path=node.consequent?.arguments?.[0];
+    return node.test.type==="Identifier"&&node.consequent.type==="CallExpression"&&
+      path?.type==="TemplateLiteral"&&path.expressions.length===2&&
+      path.quasis.map(part=>part.value.cooked).join("|")==="portraits-mood/|/|.png"&&
+      maybeName(node.test)===maybeName(path.expressions[0])&&
+      node.alternate.type==="CallExpression"&&
+      maybeName(node.alternate.arguments[0])===maybeName(path.expressions[1]);
+  }),
   "trainer-card original normal portrait fallback");
+  const path=choice.consequent.arguments[0], [mood,id]=path.expressions.map(maybeName);
+  if (!mood || !id) throw Error("Unsupported trainer-card mood portrait arguments.");
   const image = one(nodesOf(tree, "CallExpression", node => node.arguments[0] === choice &&
     node.arguments.length === 2 && node.arguments[1].type === "ConditionalExpression" &&
     maybeName(node.arguments[1].test) === mood && node.arguments[1].consequent.type === "CallExpression" &&
@@ -48,7 +72,9 @@ export function patchTrainerCardMoodPortraits(source) {
 export function cardPurchaseExport(source) {
   const tree = ast(source);
   const purchase = one(tree.body.filter(node => node.type === "FunctionDeclaration" &&
-    node.params.length === 3 && nodesOf(node, "TemplateLiteral", item => literal(item) === "card:").length === 2 &&
+    node.params.length === 3 && [1,2].includes(nodesOf(node, "TemplateLiteral", item => literal(item) === "card:").length) &&
+    nodesOf(node,"CallExpression",item=>maybeName(item.callee.property)==="push"&&
+      maybeName(item.callee.object?.property)==="cosmetics").length===1 &&
     nodesOf(node, "AssignmentExpression", item => item.operator === "-=" &&
       maybeName(item.left.property) === "stardust" && maybeName(item.right.property) === "price").length === 1),
   "original card purchase and balance check");

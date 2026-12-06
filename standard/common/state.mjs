@@ -76,10 +76,25 @@ export function validateState(state) {
   }
   for (const key of ["stash", "finished", "spins"]) if (!isObject(state[key])) fail(`Invalid ${key} in save.`);
   validateSeasonalMail(state.seasonalMail);
+  if(p.login!=null&&(!isObject(p.login)||!Number.isSafeInteger(p.login.idx)||p.login.idx<0||
+    !Number.isSafeInteger(p.login.n)||p.login.n<0||p.login.n>7||
+    p.login.weeks!==undefined&&(!Number.isSafeInteger(p.login.weeks)||p.login.weeks<0)))
+    fail("Unsupported daily-reward save. Keep the original backup.");
+  if(p.pass!=null&&(!isObject(p.pass)||typeof p.pass.id!=="string"||!p.pass.id||p.pass.id.length>80||
+    !Number.isSafeInteger(p.pass.xp)||p.pass.xp<0||!Array.isArray(p.pass.got)||p.pass.got.length>10000||
+    new Set(p.pass.got).size!==p.pass.got.length||p.pass.got.some(value=>
+      !Number.isSafeInteger(value)||value<1||value>10000)))
+    fail("Unsupported Battle Pass save. Keep the original backup.");
+  if(p.daycare!=null&&(!isObject(p.daycare)||!Number.isFinite(p.daycare.t)||p.daycare.t<0||
+    !Number.isFinite(p.daycare.v)||p.daycare.v<0||!Array.isArray(p.daycare.g)||
+    !isObject(p.daycare.inv)||!Array.isArray(p.daycare.plots)||!isObject(p.daycare.st)))
+    fail("Unsupported Nursery save. Keep the original backup.");
   if (state.onboarding != null) {
     if (!isObject(state.onboarding) ||
         state.onboarding.trainerGuide !== undefined && state.onboarding.trainerGuide !== 1) fail("Invalid first-use guide marker.");
     if (state.onboarding.playerName !== undefined && state.onboarding.playerName !== 1) fail("Invalid initial player-name marker.");
+    if(state.onboarding.seasonIntro!==undefined&&(!Number.isSafeInteger(state.onboarding.seasonIntro)||
+      state.onboarding.seasonIntro<1||state.onboarding.seasonIntro>10000))fail("Invalid season introduction marker.");
   }
   // Additive schema-1 extension: old backups are accepted and backfilled by
   // the local backend. Unknown future formats must never be reset to empty.

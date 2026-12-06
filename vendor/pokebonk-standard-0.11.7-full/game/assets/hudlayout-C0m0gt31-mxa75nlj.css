@@ -1,0 +1,1 @@
+#hud.hp-fixed .under{top:auto;left:50%;bottom:calc(172px + var(--sb,0px));width:240px;transform:scale(var(--hs,1));transform-origin:bottom;will-change:auto;margin-left:-120px;display:block!important}.hud-evs{display:contents}#hud.bars-off .bossbar{display:none!important}.minibars{scale:var(--mbs,1)}
